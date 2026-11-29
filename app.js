@@ -964,7 +964,16 @@ function ovLights() {
   const sh = S.show, l = findL(sh.id), age = Date.now() - sh.t, cards = [...new Set((sh.lights || []).filter(x => !x.v && x.c).map(x => x.c))];
   return `<div class="ovl ${sh.good ? 'g' : 'n'}" style="animation-delay:-${age}ms"><div class="ovl-lts">${(sh.lights || []).map((x, i) => `<span class="lt ${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, i * 140 - age)}ms">${!x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>${cards.length ? `<ul class="ovl-why">${cards.map(c => `<li><i class="${c}"></i><span><b>Cartellino ${CARDN[c]}</b>${esc((CARDS[sh.L] || {})[c] || '')}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
+// overlay top 10, sequenza dopo la decisione: la riga si allunga a destra, compaiono le tre luci,
+// spariscono, la riga rientra e solo dopo (OVK_HOLD) la classifica si aggiorna e l'atleta scorre al nuovo posto
+const OVK_HOLD = 5200;
+const ovkHold = () => showOn() && Date.now() - S.show.t < OVK_HOLD;
 function vOvClass() {
+  let undo = null;
+  if (ovkHold()) { const l = findL(S.show.id), x = l && l[S.show.L] && l[S.show.L][S.show.n]; if (x && x.r != null) { undo = [x, x.r]; x.r = null; } }
+  try { return vOvClass0(); } finally { if (undo) undo[0].r = undo[1]; }
+}
+function vOvClass0() {
   const s = subject(); if (!s || s.l.wc === 'FC') return backLink();
   const k = catKey(s.l), L = s.L, all = liveRank(k);
   let rows = all.slice(0, 10);
@@ -985,8 +994,8 @@ function vOvClass() {
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}${up ? '<i>▲</i>' : ''}</span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
-    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && showOn() && S.show.id === r.l.id ? `<span class="ovk-lts">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, 150 + i * 140 - age)}ms"></i>`).join('')}</span>` : '';
-    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
+    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${900 + i * 350 - age}ms, ${3900 - age}ms"></i>`).join('')}</span>` : '';
+    return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
   return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
 }
@@ -1005,8 +1014,8 @@ function flipPlay(prev) {
     if (e.tagName === 'TR') { if (was && Math.abs(was.top - top) > 1) e.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: 'none' }], { duration: 450, easing: ease }); return; }
     if (!was) { e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); return; }
     const d = was.top - top;
-    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 700, easing: ease });
-    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 900, easing: ease }); }
+    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 1400, easing: 'cubic-bezier(.45,0,.2,1)' });
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 1600, easing: ease }); }
   });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
@@ -1201,11 +1210,13 @@ const tipHide = () => { tipFor = null; tipEl.classList.remove('on'); };
 document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[title],[data-tip]'); if (el === tipFor) return; if (el && !el.closest('svg')) tipShow(el); else tipHide(); });
 document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.help'); if (el) tipShow(el); });
 document.addEventListener('focusout', tipHide); document.addEventListener('mousedown', tipHide, true); addEventListener('scroll', tipHide, true);
+let lastHold = false;
 let mvT; addEventListener('mousemove', () => { document.documentElement.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.documentElement.classList.remove('mv'), 2500); });
 setInterval(() => {
   const r = remMs();
   document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); }); const bd = brk().dur; document.querySelectorAll('[data-brk-bar]').forEach(e => { e.style.width = (bd ? Math.max(0, Math.min(100, br / bd * 100)) : 100).toFixed(1) + '%'; });
   const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
+  if (R.v === 'overlay-classifica') { const h = ovkHold(); if (h !== lastHold) { lastHold = h; render(); } }
   document.querySelectorAll('[data-decl]').forEach(e => { const r = Math.max(0, +e.dataset.decl - Date.now()); e.textContent = clk(r); e.classList.toggle('low', r <= 15000); });
   document.querySelectorAll('[data-declbar]').forEach(e => { const f = Math.max(0, +e.dataset.declbar - Date.now()) / DECL_MS; e.style.width = (f * 100).toFixed(1) + '%'; e.style.background = declCol(f); });
   if (tipFor && !tipFor.isConnected) tipHide();
