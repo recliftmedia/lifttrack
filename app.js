@@ -72,6 +72,17 @@ function gl(l) { const t = total(l); if (!t || !l.bw) return 0; const [A, B, C] 
 const key = (l, L, n) => `${l.id}.${L}.${n}`;
 const sexW = s => s === 'F' ? 'Donne' : 'Uomini';
 const cat = l => `${l.sex === 'F' ? 'F' : 'M'} ${l.wc === 'FC' ? 'fuori classifica' : l.wc ? l.wc + ' kg' : 'categoria da scegliere'} · ${l.div}${l.eq === 'E' ? ' · Equipped' : ''}`;
+// categoria breve: solo il numero della categoria di peso e la divisione
+const catS = l => `${l.wc === 'FC' ? 'FC' : l.wc || '—'} · ${l.div}${l.eq === 'E' ? ' · EQ' : ''}`;
+// colonne tentativi: 3, oppure 4 se qualcuno ha avuto una quarta prova
+const attN = (ls, L) => Math.max(3, ...ls.map(l => l[L].length));
+// posizione nell'assoluto della propria divisione (stesso sesso, Classic/Equipped), per IPF Points
+function absMap() {
+  const m = new Map(), g = new Map();
+  for (const l of S.lifters) { if (l.absent || unranked(l) || !gl(l)) continue; const k = [l.sex, l.eq, l.div].join('|'); if (!g.has(k)) g.set(k, []); g.get(k).push(l); }
+  for (const ls of g.values()) ls.sort((a, b) => gl(b) - gl(a)).forEach((l, i) => m.set(l.id, i + 1));
+  return m;
+}
 function queue(L = S.cur.lift, F = S.cur.flight) {
   if (!evs().includes(L)) return [];
   const q = [];
@@ -332,6 +343,7 @@ const ACT = {
   pin: v => mutate(() => { S.cur.pin = v; S.clock = { run: false, end: 0, rem: 60000 }; }),
   unpin: () => mutate(() => { delete S.cur.pin; }),
   // esito dalla tabella: sul tentativo in pedana equivale a Valida/Nulla, altrove è una correzione
+  add4: v => { const [id, L] = v.split('|'); mutate(() => { const l = findL(id); if (l && l[L].length < 4) l[L].push({ w: null, r: null }); }); },
   res: v => {
     const [id, L, i, g] = v.split('|'), n = +i, good = g === '1', c = queue()[0];
     if (c && c.l.id === id && L === S.cur.lift && c.n === n && c.w != null) { decide(good); return; }
@@ -386,8 +398,23 @@ function platesSVG(w) {
   draw(1); draw(-1);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Carico: ${esc(fmt(w))} kg"><rect x="10" y="${cy - 5}" width="${W - 20}" height="10" rx="5" fill="#9a9da2"/><rect x="${half - inner + 8}" y="${cy - 6}" width="${(inner - 8) * 2}" height="12" rx="3" fill="#7a7d82"/>${g}</svg>`;
 }
+const PSIDE = { 25: ['#e5332a', '#111', 46, 160], 20: ['#1534b8', '#fff', 46, 160], 15: ['#f2c230', '#111', 42, 160], 10: ['#2e9b4f', '#fff', 38, 132], 5: ['#f4f4f1', '#111', 32, 104], 2.5: ['#141414', '#fff', 30, 86], 1.25: ['#b9bcc1', '#111', 28, 72], 0.5: ['#b9bcc1', '#111', 22, 58], 0.25: ['#b9bcc1', '#111', 20, 52] };
+function plateSide(w) {
+  if (w == null || +w < 25) return '';
+  const ps = plan(w), H = 170, cy = H / 2; let x = 0, g = '';
+  g += `<rect x="0" y="${cy - 9}" width="34" height="18" rx="3" fill="#6f7277"/>`; x = 38;
+  for (const p of ps) {
+    const [bg, fg, pw, ph] = PSIDE[p], y = cy - ph / 2, ch = String(p).replace('.', '•').split('');
+    const fs = Math.min(pw * .62, (ph - 14) / ch.length * .95), lh = fs * .98, ty = cy - (ch.length - 1) * lh / 2;
+    g += `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="7" fill="${bg}" stroke="${p === 2.5 ? '#9a9da2' : 'rgba(255,255,255,.28)'}" stroke-width="1.5"/>`;
+    g += `<text x="${x + pw / 2}" text-anchor="middle" font-weight="800" font-size="${fs.toFixed(1)}" fill="${fg}" font-family="Inter,system-ui,sans-serif">${ch.map((c, i) => `<tspan x="${x + pw / 2}" y="${(ty + i * lh + fs * .36).toFixed(1)}">${c}</tspan>`).join('')}</text>`;
+    x += pw + 5;
+  }
+  g += `<rect x="${x}" y="${cy - 22}" width="40" height="44" rx="7" fill="#5c5f64"/><rect x="${x + 40}" y="${cy - 13}" width="30" height="26" rx="5" fill="#5c5f64"/>`; x += 72;
+  return `<svg class="pside" viewBox="0 0 ${x} ${H}" height="${H}" role="img" aria-label="Dischi per lato: ${esc(ps.map(fmt).join(', ') || 'nessuno')}">${g}</svg>`;
+}
 function loadText(w) { if (w == null) return 'Peso non dichiarato'; if (+w < 25) return 'Sotto il peso di bilanciere e fermi (25 kg)'; const p = plan(w), rest = Math.round((((+w) - 25) / 2 - p.reduce((a, b) => a + b, 0)) * 100) / 100; return `Per lato: ${p.length ? p.map(fmt).join(' · ') : 'nessun disco'} + fermo 2,5${rest ? ` (mancano ${fmt(rest)} kg per lato)` : ''}`; }
-function lightsHTML(L, cls = '') { const ls = L || [null, null, null]; return `<div class="lights ${cls} ${L ? 'on' : ''}">${ls.map(x => `<span class="lt ${x ? (x.v ? 'w' : 'r') : ''}">${x && !x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>`; }
+function lightsHTML(L, cls = '', recv) { const ls = L || [null, null, null]; return `<div class="lights ${cls} ${L ? 'on' : ''}">${ls.map((x, i) => `<span class="lt ${x ? (x.v ? 'w' : 'r') : recv && recv[i] ? 'in' : ''}">${x && !x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>`; }
 const chip = (x, cur) => `<span class="chip ${x.r === true ? 'g' : x.r === false ? 'n' : cur ? 'cur' : ''} ${x.auto && x.r == null ? 'auto' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`;
 function subject() { if (showOn()) { const l = findL(S.show.id); if (l) return { l, n: S.show.n, w: S.show.w, L: S.show.L }; } const c = queue()[0]; return c ? Object.assign(c, { L: S.cur.lift }) : null; }
 function banner() { if (!showOn()) return ''; const l = findL(S.show.id); return `<div class="banner ${S.show.good ? 'g' : 'n'}">${S.show.good ? 'Valida' : 'Nulla'} · ${esc(l ? l.name : '')} · ${esc(fmt(S.show.w))} kg</div>`; }
@@ -430,12 +457,13 @@ async function loadMeets() {
 
 function clockCtl() {
   const r = remMs();
-  return `<div class="clockbox">${clkEdit ? `<input id="clk-in" class="clock-in" data-clkset="a" value="${clk(r)}" aria-label="Imposta l’orologio (m:ss)">` : `<button class="clock ${r <= 10000 && S.clock.run ? 'low' : ''}" data-clock data-act="clkedit" title="Clicca per impostare il tempo">${clk(r)}</button>`}</div>`;
+  return `<div class="clockbox">${clkEdit ? `<input id="clk-in" class="clock-in" data-clkset="a" value="${clk(r)}" aria-label="Imposta l’orologio (m:ss)">` : `<button class="clock ${r <= 10000 && S.clock.run ? 'low' : ''}" data-clock data-act="clkedit" title="Clicca per scrivere un tempo diverso (m:ss)">${clk(r)}</button>`}</div>`;
 }
+const declCol = f => `hsl(${Math.round(120 * Math.max(0, Math.min(1, f)))} 72% 44%)`;
 function declPanel() {
   const ds = (S.decl || []).map(d => ({ d, l: findL(d.id) })).filter(x => x.l && x.l[x.d.L] && x.l[x.d.L][x.d.n] && x.l[x.d.L][x.d.n].auto);
   if (!ds.length) return '';
-  return `<section class="ap-card decl"><div class="ap-card-h"><h3>Cartellini da consegnare</h3></div><ul>${ds.map(({ d, l }) => `<li><span><b>${esc(l.name)}</b><small>${d.n + 1}ª prova · ${LN[d.L].toLowerCase()}</small></span><i data-decl="${d.end}">${clk(Math.max(0, d.end - Date.now()))}</i></li>`).join('')}</ul></section>`;
+  return `<section class="ap-card decl"><div class="decl-h">Cartellini da consegnare</div><ul>${ds.map(({ d, l }) => { const r = Math.max(0, d.end - Date.now()), f = r / DECL_MS; return `<li><span><b>${esc(l.name)}</b><small>${LN[d.L]} ${d.n + 1}</small></span><i data-decl="${d.end}" class="${r <= 15000 ? 'low' : ''}">${clk(r)}</i><div class="dbar"><span data-declbar="${d.end}" style="width:${(f * 100).toFixed(1)}%;background:${declCol(f)}"></span></div></li>`; }).join('')}</ul></section>`;
 }
 function brkPanel() {
   const b = brk();
@@ -454,14 +482,15 @@ function liveSide(s) {
 function vGara() {
   if (!S.lifters.length) return shell(emptyMeet());
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
-  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">Flight ${esc(f)}</option>`).join('')}</select>${b.on ? `<span class="pill live">${esc(b.label)} · <span data-brk-clock>${clkL(brkMs())}</span></span>` : ''}${S.cur.pin && c && c.l.id === S.cur.pin ? '<span class="pill man">In pedana scelto a mano <button data-act="unpin">Ripristina ordine</button></span>' : ''}<span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
+  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}" title="Passa allo ${LN[x].toLowerCase()}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">Flight ${esc(f)}</option>`).join('')}</select>${b.on ? `<span class="pill live">${esc(b.label)} · <span data-brk-clock>${clkL(brkMs())}</span></span>` : ''}${S.cur.pin && c && c.l.id === S.cur.pin ? '<span class="pill man">In pedana scelto a mano <button data-act="unpin">Ripristina ordine</button></span>' : ''}<span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
   let body;
   if (c) {
-    const a = c.l[L], k = key(c.l, L, c.n);
-    body = `<div class="st-mid"><div class="st-who"><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(cat(c.l))} · Cartellino ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}${awardsOf(c.l).length > 1 ? '<br>Premiazioni: ' + esc(awardsOf(c.l).map(a => awardLabel(a, c.l)).join(' · ')) : ''}</div><div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div></div>
-    <div class="barfig">${platesSVG(c.w)}<p class="load">${esc(loadText(c.w))}</p></div><div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${c.n + 1}° tentativo${c.auto ? ' · da confermare' : ''}</span></div></div>
-    <div class="ctl"><div class="lightrow">${lightsHTML(showOn() ? S.show.lights : null)}<span class="votes" title="Voti ricevuti dai giudici">${[1, 2, 3].map(i => `<i class="${V[i] && V[i].k === k ? 'in' : ''}"></i>`).join('')}</span></div>${clockCtl()}
-    <div class="btns"><button class="b-good" data-act="good">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad">Nulla<kbd>N</kbd></button><button data-act="clock">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button data-act="creset">1:00</button><button data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla</button></div></div>`;
+    const a = c.l[L], k = key(c.l, L, c.n), recv = [1, 2, 3].map(i => !!(V[i] && V[i].k === k));
+    body = `<div class="st-mid"><div class="st-who"><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(catS(c.l))} · Cartellino ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}${awardsOf(c.l).length > 1 ? '<br>Premiazioni: ' + esc(awardsOf(c.l).map(a => awardLabel(a, c.l)).join(' · ')) : ''}</div><div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div></div>
+    <div class="barfig" title="${esc(loadText(c.w))}">${plateSide(c.w) || `<p class="load">${esc(loadText(c.w))}</p>`}</div>
+    <div class="st-right">${clockCtl()}<div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${LN[L]} ${c.n + 1}${c.auto ? ' · da confermare' : ''}</span></div></div></div>
+    <div class="ctl"><div class="lightrow" title="Luci dei giudici. Il bordo giallo vuol dire che quel giudice ha già votato; i colori si accendono quando hanno votato tutti e tre.">${lightsHTML(showOn() ? S.show.lights : null, '', recv)}</div>
+    <div class="btns"><button class="b-good" data-act="good" title="Segna l’alzata come valida (tasto G)">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad" title="Segna l’alzata come nulla (tasto N)">Nulla<kbd>N</kbd></button><button data-act="clock" title="${S.clock.run ? 'Ferma il minuto (barra spaziatrice)' : 'Fai partire il minuto (barra spaziatrice)'}">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button data-act="creset" title="Riporta il timer a 1:00 e lo ferma">Azzera 1:00</button><button data-act="undo" ${hist.length ? '' : 'disabled'} title="Annulla l’ultima cosa fatta in regia">Annulla</button></div></div>`;
   } else {
     const nb = nextBlock();
     body = `<div class="done"><h2>${LN[L]} · Flight ${esc(F)} completato</h2>${nb ? `<button data-act="go" data-v="${nb[0]}|${esc(nb[1])}">Vai a ${LN[nb[0]]} · Flight ${esc(nb[1])}</button>` : `<p>Gara conclusa. Le classifiche sono definitive.</p><a href="${href('classifiche')}"><button>Vedi classifiche</button></a>`}<button class="ghost" data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla ultima azione</button></div>`;
@@ -470,7 +499,10 @@ function vGara() {
   const qi = new Map(q.map((x, i) => [x.l.id, i]));
   // ordine di chiamata IPF letto dal basso: in fondo chi entra per primo (carico più basso), in alto i carichi più alti; chi ha finito l'alzata sta in cima
   const rows = S.lifters.filter(l => (l.flight || 'A') === F && !l.absent).sort((a, b) => (qi.has(b.id) ? qi.get(b.id) : 1e6 + (b.lot ?? 999)) - (qi.has(a.id) ? qi.get(a.id) : 1e6 + (a.lot ?? 999)));
-  const tbl = `<section class="ap-card flt"><div class="ap-card-h"><h3>Flight ${esc(F)} · ${LN[L]}</h3></div><div class="scroll"><table class="ft grid"><colgroup><col style="width:46px"><col style="width:92px"><col><col style="width:132px"><col style="width:56px"><col style="width:94px"><col style="width:94px"><col style="width:94px">${evs().map(() => '<col style="width:60px">').join('')}<col style="width:66px"><col style="width:84px"></colgroup><thead><tr><th class="n" title="Cartellino">Cart.</th><th class="pcol">Pedana</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th><th>1°</th><th>2°</th><th>3°</th>${evs().map(x => `<th class="n">${LN[x]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rows.map(l => `<tr data-id="${l.id}" class="${c && c.l.id === l.id ? 'cur' : ''} ${qi.has(l.id) ? '' : 'fin'}"><td class="n">${esc(l.lot ?? '—')}</td><td class="pcol">${c && c.l.id === l.id ? '<span class="callb on">In pedana</span>' : qi.has(l.id) ? `<button class="callb" data-act="pin" data-v="${l.id}" title="Porta ${esc(l.name)} in pedana adesso" aria-label="Chiama ${esc(l.name)} in pedana">Chiama</button>` : ''}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td title="${esc(cat(l))}">${esc(`${l.sex} ${l.wc || '—'} · ${l.div}${l.eq === 'E' ? ' · EQ' : ''}`)}</td><td class="n">${esc(fmt(l.bw))}</td>${l[L].map((x, i) => { const prev = i ? l[L][i - 1] : null; const warn = prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}° tentativo"><button class="ok ${x.r === true ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|1" aria-label="Valida" title="Valida">✓</button><button class="ko ${x.r === false ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|0" aria-label="Nulla" title="Nulla">✕</button></span></td>`; }).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div><p class="note">Ordine di chiamata IPF letto dal basso: in fondo chi entra per primo (giro, carico più basso, cartellino), in alto i carichi più alti; chi ha finito l’alzata sta in cima. Scrivi i pesi dai cartellini nelle caselle; ✓ e ✕ registrano l’esito. “Chiama” porta subito un atleta in pedana se l’ordine va corretto.</p></section>`;
+  const NA = attN(rows, L), AM = absMap();
+  const attCell = (l, x, i) => { if (!x) return '<td></td>'; const prev = i ? l[L][i - 1] : null; const warn = i < 3 && prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : i === 3 && x.r == null ? 'Quarta prova: scrivi il peso. Svuota la casella per toglierla.' : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}"><button class="ok ${x.r === true ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|1" aria-label="Valida" title="Segna ${LN[L]} ${i + 1} come valida">✓</button><button class="ko ${x.r === false ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|0" aria-label="Nulla" title="Segna ${LN[L]} ${i + 1} come nulla">✕</button></span></td>`; };
+  const pedCell = l => c && c.l.id === l.id ? '<span class="callb on">In pedana</span>' : qi.has(l.id) ? `<button class="callb" data-act="pin" data-v="${l.id}" title="Porta ${esc(l.name)} in pedana adesso, prima dell’ordine di chiamata" aria-label="Chiama ${esc(l.name)} in pedana">Chiama</button>` : l[L].length < 4 && l[L].every(x => x.r != null) ? `<button class="callb add4" data-act="add4" data-v="${l.id}|${L}" title="Assegna una quarta prova di ${LN[L].toLowerCase()} (es. errore di caricamento o del personale)">+ 4ª prova</button>` : '';
+  const tbl = `<section class="ap-card flt"><div class="ap-card-h"><h3>Flight ${esc(F)} · ${LN[L]}</h3></div><div class="scroll"><table class="ft grid" style="min-width:${46 + 88 + 140 + 96 + 56 + NA * 92 + evs().length * 66 + 62 + 80 + 72}px"><colgroup><col style="width:46px"><col style="width:88px"><col><col style="width:96px"><col style="width:56px">${Array.from({ length: NA }, () => '<col style="width:92px">').join('')}${evs().map(() => '<col style="width:66px">').join('')}<col style="width:62px"><col style="width:80px"><col style="width:72px"></colgroup><thead><tr><th class="n" title="Numero di cartellino">Cart.</th><th class="pcol">Pedana</th><th>Atleta</th><th title="Categoria di peso e divisione">Categoria</th><th class="n" title="Peso corporeo">BW</th>${Array.from({ length: NA }, (_, i) => `<th>${LN[L]} ${i + 1}</th>`).join('')}${evs().map(x => `<th class="n" title="Miglior ${LN[x].toLowerCase()} valido">Best ${LN[x].slice(0, 2).toUpperCase()}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th><th class="n" title="Posizione nella classifica assoluta della sua divisione (Open, Junior, Master…), per IPF Points">Assoluto</th></tr></thead><tbody>${rows.map(l => `<tr data-id="${l.id}" class="${c && c.l.id === l.id ? 'cur' : ''} ${qi.has(l.id) ? '' : 'fin'}"><td class="n">${esc(l.lot ?? '—')}</td><td class="pcol">${pedCell(l)}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td title="${esc(cat(l))}">${esc(catS(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${Array.from({ length: NA }, (_, i) => attCell(l, l[L][i], i)).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td><td class="n">${AM.has(l.id) ? AM.get(l.id) + '°' : '—'}</td></tr>`).join('')}</tbody></table></div><p class="note">Ordine di chiamata IPF letto dal basso: in fondo chi entra per primo, in alto i carichi più alti; chi ha finito l’alzata sta in cima. ✓ e ✕ registrano l’esito, “Chiama” porta subito un atleta in pedana, “+ 4ª prova” aggiunge un tentativo a chi ha finito.</p></section>`;
   return shell(`<div class="gara2"><div class="gmain"><section class="stage">${top}${body}</section>${tbl}</div><aside class="side">${order}${brkPanel()}${declPanel()}</aside></div>`);
 }
 function awModal() {
@@ -484,12 +516,15 @@ function awModal() {
 }
 // lettura dell'export atleti di LiftingCast
 function parseCSV(t) {
+  // separatore: virgola (LiftingCast), punto e virgola (Excel italiano) o tabulazione
+  const first = t.split(/\r?\n/)[0].replace(/"[^"]*"/g, ''), cnt = c => first.split(c).length - 1;
+  const sep = [',', ';', '\t'].sort((a, b) => cnt(b) - cnt(a))[0];
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
     else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === sep) { row.push(f); f = ''; }
     else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
     else f += ch;
   }
@@ -512,10 +547,30 @@ function lcName(n) {
   const cap = x => x.toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());
   return [...w.slice(k), cap(w.slice(0, k).join(' '))].join(' ');
 }
+function decodeText(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
+}
+function lcLoad(f) {
+  impMsg = 'Leggo ' + f.name + '…'; render();
+  f.arrayBuffer().then(buf => {
+    const ls = fromLiftingCast(decodeText(buf)); if (!ls.length) throw new Error('nel file non ci sono atleti');
+    lcData = { name: f.name, ls }; impMsg = '';
+  }).catch(e => { lcData = null; impMsg = `Non riesco a leggere “${f.name}”: ${e.message || e}`; console.error(e); }).then(() => { openDetails.add('det-lc'); render(); });
+}
+document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#det-lc'); if (z) { e.preventDefault(); z.classList.add('drop'); } });
+document.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('#det-lc'); if (z) z.classList.remove('drop'); });
+document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#det-lc'); if (!z) return; e.preventDefault(); z.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) lcLoad(f); });
 function fromLiftingCast(text) {
-  const rows = parseCSV(text.replace(/^﻿/, ''));
-  const h = rows[0].map(x => x.trim()), ix = k => h.indexOf(k);
-  if (ix('name') < 0 || ix('declaredAwardsWeightClass') < 0) throw new Error('non sembra un export atleti di LiftingCast');
+  const rows = parseCSV(text.replace(/^\uFEFF/, ''));
+  if (!rows.length) throw new Error('il file è vuoto');
+  // intestazioni confrontate senza maiuscole, spazi e simboli; accetta anche i nomi italiani più comuni
+  const nk = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const ALIAS = { name: ['name', 'nome', 'nomeecognome', 'atleta', 'lifter'], team: ['team', 'squadra', 'societa', 'club'], lot: ['lot', 'lotto', 'cartellino', 'lotnumber'], session: ['session', 'sessione'], flight: ['flight', 'gruppo'], birthDate: ['birthdate', 'datadinascita', 'nascita'], gender: ['gender', 'sex', 'sesso'], rawOrEquipped: ['raworequipped', 'equipment', 'equipaggiamento'], division: ['division', 'divisione'], declaredAwardsWeightClass: ['declaredawardsweightclass', 'weightclass', 'awardsweightclass', 'categoria', 'categoriadipeso', 'classedipeso'], bodyWeight: ['bodyweight', 'bw', 'pesocorporeo', 'peso'], squatRackHeight: ['squatrackheight', 'racksquat', 'racksq'], benchRackHeight: ['benchrackheight', 'rackpanca', 'rackpa'], squat1: ['squat1', 'squat', 'primosquat'], bench1: ['bench1', 'bench', 'panca', 'primapanca'], dead1: ['dead1', 'deadlift1', 'deadlift', 'stacco', 'primostacco'] };
+  const h = rows[0].map(nk), ix = k => { for (const a of ALIAS[k] || [nk(k)]) { const i = h.indexOf(a); if (i >= 0) return i; } return -1; };
+  if (ix('name') < 0) throw new Error('non trovo la colonna con il nome degli atleti. Colonne nel file: ' + rows[0].slice(0, 8).map(x => '“' + String(x).trim() + '”').join(', ') + (rows[0].length > 8 ? '…' : ''));
   const out = []; let cur = null;
   const award = (l, divTxt, wcTxt) => {
     const d = lcDiv(divTxt), w = String(wcTxt || '').trim().replace(/\s*kg$/i, '');
@@ -528,7 +583,8 @@ function fromLiftingCast(text) {
     const g = k => ix(k) >= 0 ? String(r[ix(k)] ?? '').trim() : '';
     if (g('name')) {
       const sess = g('session'), fl = g('flight');
-      cur = lifter({ name: lcName(g('name')), team: g('team'), lot: num(g('lot')), flight: ((sess ? sess : '') + (fl || 'A')).toUpperCase(), sex: /^f/i.test(g('gender')) ? 'F' : 'M', eq: /equip/i.test(g('rawOrEquipped')) ? 'E' : 'C', bw: num(g('bodyWeight')), born: g('birthDate'), rackS: g('squatRackHeight'), rackB: g('benchRackHeight') });
+      const cg = h.indexOf('cognome'), nm = cg >= 0 && cg !== ix('name') ? g('name') + ' ' + String(r[cg] ?? '').trim() : lcName(g('name'));
+      cur = lifter({ name: nm, team: g('team'), lot: num(g('lot')), flight: ((sess ? sess : '') + (fl || 'A')).toUpperCase(), sex: /^(f|d|w)/i.test(g('gender')) ? 'F' : 'M', eq: /equip/i.test(g('rawOrEquipped')) ? 'E' : 'C', bw: num(g('bodyWeight')), born: g('birthDate'), rackS: g('squatRackHeight'), rackB: g('benchRackHeight') });
       const op = v => { const n = num(v); return n ? n : null; };
       cur.S[0].w = op(g('squat1')); cur.B[0].w = op(g('bench1')); cur.D[0].w = op(g('dead1'));
       out.push(cur);
@@ -563,10 +619,10 @@ function vAtleti() {
   return shell(`<div class="sh-head"><h3>Atleti iscritti <span class="cnt">${S.lifters.length}${nAbs ? ` · presenti ${S.lifters.length - nAbs} · assenti ${nAbs}` : ''}${ls.length !== S.lifters.length ? ` · mostrati ${ls.length}` : ''}</span></h3><div class="tools"><button data-act="undo" ${hist.length ? '' : 'disabled'} title="Annulla l’ultima modifica (anche un atleta eliminato)">↶ Annulla</button><button class="primary" data-act="add">+ Aggiungi atleta</button>${ls.length ? '' : '<button data-act="sample">Carica atleti di esempio</button>'}</div></div>
   ${S.lifters.length ? filters : ''}
   <datalist id="teams">${teams.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Cartellino ${help(tipLot)}</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW</th><th>Cat. ${help(tipCat)}</th><th>Flight</th><th>Squadra</th><th>Premiazioni ${help(tipAw)}</th><th class="n" title="Altezza del rack nello squat">Rack SQ</th><th class="n" title="Altezza del rack nella panca">Rack PA</th><th class="n" title="Altezza delle sicure nella panca">Sicure PA</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="ck" title="Certificato medico consegnato">Cert.</th><th class="ck" title="Tesseramento in regola">Tess.</th><th class="ck" title="Atleta assente: fuori dall’ordine di chiamata e dalle classifiche">Ass.</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => { const w = wcWarn(l); return `<tr class="${l.absent ? 'absent' : ''}"><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="${w ? 'wcw' : ''}" title="${esc(w)}">${sel(l, 'wc', [['', '—'], ...[...new Set([...wcList(l), ...(l.wc && l.wc !== 'FC' ? [l.wc] : [])])].map(x => [x, x]), ['FC', 'FC · fuori classifica']])}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team', 'list="teams" autocomplete="off"')}</td><td class="awc"><button class="awb" data-act="awedit" data-v="${l.id}" title="${esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · ') || 'Nessuna premiazione')}">${unranked(l) ? '<span class="note">—</span>' : esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · '))}</button></td><td>${inp(l, 'rackS', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'rackB', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'safB', 'class="r" inputmode="decimal"')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="ck"><input type="checkbox" id="f-${l.id}-med" data-f="${l.id}|med" ${l.med ? 'checked' : ''} aria-label="Certificato medico consegnato"></td><td class="ck"><input type="checkbox" id="f-${l.id}-card" data-f="${l.id}|card" ${l.card ? 'checked' : ''} aria-label="Tesseramento in regola"></td><td class="ck"><input type="checkbox" class="absck" id="f-${l.id}-absent" data-f="${l.id}|absent" ${l.absent ? 'checked' : ''} aria-label="Assente"></td><td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`; }).join('')}</tbody></table></div>` : (S.lifters.length ? '<p class="note">Nessun atleta corrisponde ai filtri.</p>' : '<p class="note">Ancora nessun atleta. Puoi importarli dal file CSV di LiftingCast qui sotto.</p>')}
+  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Cartellino ${help(tipLot)}</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW</th><th>Cat. ${help(tipCat)}</th><th>Flight</th><th>Squadra</th><th>Premiazioni ${help(tipAw)}</th><th class="n" title="Altezza del rack nello squat">Rack SQ</th><th class="n" title="Altezza del rack nella panca">Rack PA</th><th class="n" title="Altezza delle sicure nella panca">Sicure PA</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="ck tipd" title="Certificato medico: spunta quando l’atleta ha consegnato il certificato medico agonistico valido. Il filtro “Senza certificato” mostra chi manca.">Cert.</th><th class="ck tipd" title="Tesseramento: spunta quando la tessera federale dell’atleta per la stagione è in regola. Il filtro “Tessera da sistemare” mostra chi manca.">Tess.</th><th class="ck tipd" title="Assente: spunta se l’atleta non si presenta. Esce dall’ordine di chiamata, dal tabellone e dalle classifiche, ma resta nell’elenco e puoi rimetterlo in gara togliendo la spunta.">Ass.</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => { const w = wcWarn(l); return `<tr class="${l.absent ? 'absent' : ''}"><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="${w ? 'wcw' : ''}" title="${esc(w)}">${sel(l, 'wc', [['', '—'], ...[...new Set([...wcList(l), ...(l.wc && l.wc !== 'FC' ? [l.wc] : [])])].map(x => [x, x]), ['FC', 'FC · fuori classifica']])}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team', 'list="teams" autocomplete="off"')}</td><td class="awc"><button class="awb" data-act="awedit" data-v="${l.id}" title="${esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · ') || 'Nessuna premiazione')}">${unranked(l) ? '<span class="note">—</span>' : esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · '))}</button></td><td>${inp(l, 'rackS', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'rackB', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'safB', 'class="r" inputmode="decimal"')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="ck"><input type="checkbox" id="f-${l.id}-med" data-f="${l.id}|med" ${l.med ? 'checked' : ''} aria-label="Certificato medico consegnato"></td><td class="ck"><input type="checkbox" id="f-${l.id}-card" data-f="${l.id}|card" ${l.card ? 'checked' : ''} aria-label="Tesseramento in regola"></td><td class="ck"><input type="checkbox" class="absck" id="f-${l.id}-absent" data-f="${l.id}|absent" ${l.absent ? 'checked' : ''} aria-label="Assente"></td><td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`; }).join('')}</tbody></table></div>` : (S.lifters.length ? '<p class="note">Nessun atleta corrisponde ai filtri.</p>' : '<p class="note">Ancora nessun atleta. Puoi importarli dal file CSV di LiftingCast qui sotto.</p>')}
   ${awModal()}
-  <details class="imp" id="det-lc" ${!S.lifters.length || openDetails.has('det-lc') || lcData || impMsg ? 'open' : ''}><summary>Importa da LiftingCast</summary><p class="note">Carica il file CSV esportato da LiftingCast (Lifters → Export). Vengono letti nome, squadra, cartellino, sessione e flight, sesso, classic/equipped, divisione, categoria di peso, peso corporeo, altezze del rack, aperture e premiazioni (le righe aggiuntive dello stesso atleta diventano premiazioni in più, “All” diventa l’assoluta). La sessione entra nel nome del flight, per esempio sessione 4 flight C diventa “4C”.</p>
-  <div class="row"><label class="ap-btn lcpick">${lcData ? 'Scegli un altro file' : 'Scegli il file CSV'}<input type="file" id="lc-file" accept=".csv,text/csv" aria-label="File CSV di LiftingCast" hidden></label>${lcData ? `<span class="note"><b>${esc(lcData.name)}</b>: ${lcData.ls.length} atleti trovati</span>` : ''}<label class="chk"><input type="checkbox" id="lc-rep" ${(lcRep == null ? !S.lifters.length : lcRep) ? 'checked' : ''}> Sostituisci gli atleti attuali</label><button class="primary" data-act="lcimp" ${lcData ? '' : 'disabled'}>Importa${lcData ? ' ' + lcData.ls.length + ' atleti' : ''}</button></div>${impMsg ? `<p class="msg ${impMsg.startsWith('Importati') ? 'ok' : ''}">${esc(impMsg)}</p>` : ''}</details>
+  <details class="imp" id="det-lc" ${!S.lifters.length || openDetails.has('det-lc') || lcData || impMsg ? 'open' : ''}><summary>Importa da LiftingCast</summary><p class="note">Carica il file CSV esportato da LiftingCast (Lifters → Export). Vengono letti nome, squadra, cartellino, sessione e flight, sesso, classic/equipped, divisione, categoria di peso, peso corporeo, altezze del rack, aperture e premiazioni (le righe aggiuntive dello stesso atleta diventano premiazioni in più, “All” diventa l’assoluta). La sessione entra nel nome del flight, per esempio sessione 4 flight C diventa “4C”. Puoi anche trascinare il file in questo riquadro.</p>
+  <div class="row"><label class="ap-btn lcpick">${lcData ? 'Scegli un altro file' : 'Scegli il file CSV'}<input type="file" id="lc-file" accept=".csv,.txt,text/csv,text/plain" aria-label="File CSV di LiftingCast" class="vh"></label>${lcData ? `<span class="note"><b>${esc(lcData.name)}</b>: ${lcData.ls.length} atleti trovati</span>` : ''}<label class="chk"><input type="checkbox" id="lc-rep" ${(lcRep == null ? !S.lifters.length : lcRep) ? 'checked' : ''}> Sostituisci gli atleti attuali</label><button class="primary" data-act="lcimp" ${lcData ? '' : 'disabled'}>Importa${lcData ? ' ' + lcData.ls.length + ' atleti' : ''}</button></div>${impMsg ? `<p class="msg ${impMsg.startsWith('Importati') ? 'ok' : ''}">${esc(impMsg)}</p>` : ''}</details>
   <details class="imp" id="det-csv" ${openDetails.has('det-csv') ? 'open' : ''}><summary>Importa da foglio di calcolo</summary><p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; cartellino; flight; squadra; apertura squat; apertura panca; apertura stacco; categoria (es. 63, 120+, FC: facoltativa).</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140;63"></textarea><div class="row"><button data-act="csv">Importa righe</button></div></details>`);
 }
 // categorie: sesso · classic/equipped · divisione · peso
@@ -774,8 +830,8 @@ function boardHTML(L, F, title) {
   const q = queue(L, F), qi = new Map(q.map((x, i) => [x.l.id, i])), c = L === S.cur.lift && F === S.cur.flight ? q[0] : null;
   const rows = S.lifters.filter(l => (l.flight || 'A') === F && !l.absent).sort((a, b) => (qi.has(b.id) ? qi.get(b.id) : 1e6 + (b.lot ?? 999)) - (qi.has(a.id) ? qi.get(a.id) : 1e6 + (a.lot ?? 999)));
   if (!rows.length) return '';
-  const ev = evs();
-  return `<section class="card board"><h3>${title}</h3><div class="scroll"><table class="rt grid pubb"><colgroup><col style="width:46px"><col><col style="width:22%"><col style="width:60px"><col style="width:76px"><col style="width:76px"><col style="width:76px">${ev.map(() => '<col style="width:64px">').join('')}<col style="width:72px"></colgroup><thead><tr><th class="n">Cart.</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th><th class="n">1°</th><th class="n">2°</th><th class="n">3°</th>${ev.map(x => `<th class="n">${LN[x]}</th>`).join('')}<th class="n">Totale</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td><b>${esc(l.name)}</b><span class="tries">${esc(l.team || '')}</span></td><td>${esc(`${l.sex} ${l.wc === 'FC' ? 'FC' : l.wc || '—'} · ${l.div}`)}</td><td class="n">${esc(fmt(l.bw))}</td>${l[L].map(x => `<td class="n att-p ${x.r === true ? 'ok' : x.r === false ? 'ko' : ''}">${x.w == null ? '' : esc(fmt(x.w))}</td>`).join('')}${ev.map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n tot">${total(l) ? esc(fmt(total(l))) : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+  const ev = evs(), NA = attN(rows, L);
+  return `<section class="card board"><h3>${title}</h3><div class="scroll"><table class="rt grid pubb"><colgroup><col style="width:46px"><col><col style="width:22%"><col style="width:60px">${Array.from({ length: NA }, () => '<col style="width:80px">').join('')}${ev.map(() => '<col style="width:64px">').join('')}<col style="width:72px"></colgroup><thead><tr><th class="n">Cart.</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th>${Array.from({ length: NA }, (_, i) => `<th class="n">${LN[L]} ${i + 1}</th>`).join('')}${ev.map(x => `<th class="n">Best ${LN[x].slice(0, 2).toUpperCase()}</th>`).join('')}<th class="n">Totale</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td><b>${esc(l.name)}</b><span class="tries">${esc(l.team || '')}</span></td><td>${esc(catS(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${Array.from({ length: NA }, (_, i) => l[L][i] || { w: null }).map(x => `<td class="n att-p ${x.r === true ? 'ok' : x.r === false ? 'ko' : ''}">${x.w == null ? '' : esc(fmt(x.w))}</td>`).join('')}${ev.map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n tot">${total(l) ? esc(fmt(total(l))) : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 // flight successivo: stesso esercizio con il flight dopo, altrimenti il primo flight dell'esercizio dopo
 function nextFlight() {
@@ -818,7 +874,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.w) { const [id, L, i] = d.w.split('|'); mutate(() => { const x = findL(id)[L][+i]; x.w = num(t.value); delete x.auto; S.decl = (S.decl || []).filter(z => !(z.id === id && z.L === L && z.n === +i)); }); }
+  if (d.w) { const [id, L, i] = d.w.split('|'); mutate(() => { const l = findL(id); if (+i === 3 && !String(t.value).trim() && l[L][3] && l[L][3].r == null) { l[L].length = 3; return; } const x = l[L][+i]; x.w = num(t.value); delete x.auto; S.decl = (S.decl || []).filter(z => !(z.id === id && z.L === L && z.n === +i)); }); }
   else if (d.f) { const [id, f] = d.f.split('|'); mutate(() => { const l = findL(id); if (l) l[f] = t.type === 'checkbox' ? t.checked : f === 'bw' || f === 'lot' ? num(t.value) : f === 'flight' ? (t.value.trim().toUpperCase() || 'A') : t.value; }); }
   else if (d.o) { const [id, L] = d.o.split('|'); mutate(() => { const l = findL(id); if (l && l[L][0].r == null) l[L][0].w = num(t.value); }); }
   else if (d.m) { mutate(() => { S.meet[d.m] = t.value; if (d.m === 'events') S.cur.lift = t.value === 'B' ? 'B' : 'S'; }); }
@@ -827,11 +883,7 @@ document.addEventListener('change', e => {
   else if (d.rf !== undefined && t.id === 'rf') { rf = t.value; render(); }
   else if (t.id === 'lc-rep') lcRep = t.checked;
   else if (t.id === 'lc-file') {
-    const f = t.files && t.files[0]; if (!f) return;
-    const rd = new FileReader();
-    rd.onload = () => { try { const ls = fromLiftingCast(String(rd.result)); if (!ls.length) throw new Error('nel file non ci sono atleti'); lcData = { name: f.name, ls }; impMsg = ''; } catch (e) { lcData = null; impMsg = 'Non riesco a leggere il file: ' + e.message; } render(); };
-    rd.onerror = () => { impMsg = 'Non riesco ad aprire il file.'; render(); };
-    rd.readAsText(f, 'utf-8');
+    const f = t.files && t.files[0]; if (f) lcLoad(f);
   }
   else if (d.aw) { const [id, k] = d.aw.split('|'); mutate(() => { const l = findL(id); if (!l) return; const a = (l.awx || []).filter(x => x !== k); if (t.checked) a.push(k); l.awx = a; }); }
   else if (d.tp !== undefined) { const v = num(t.value); mutate(() => { const a = teamPts().slice(); a[+d.tp] = v == null ? 0 : v; S.meet.teamPts = a; }); }
@@ -885,12 +937,28 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('popstate', onRoute);
 document.addEventListener('focusout', e => { if (e.target.id === 'clk-in') setTimeout(() => { if (clkEdit) { clkEdit = false; render(); } }, 0); });
+// suggerimenti al passaggio del mouse: compaiono subito, al posto del tooltip lento del browser
+const tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl);
+let tipFor = null;
+function tipShow(el) {
+  if (el.title) { el.dataset.tip = el.title; el.removeAttribute('title'); }
+  const t = el.dataset.tip; if (!t) return; tipFor = el; tipEl.textContent = t; tipEl.classList.add('on');
+  const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.bottom + 8; if (y + h > innerHeight - 8) y = r.top - h - 8;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+const tipHide = () => { tipFor = null; tipEl.classList.remove('on'); };
+document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('[title],[data-tip]'); if (el === tipFor) return; if (el && !el.closest('svg')) tipShow(el); else tipHide(); });
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.help'); if (el) tipShow(el); });
+document.addEventListener('focusout', tipHide); document.addEventListener('mousedown', tipHide, true); addEventListener('scroll', tipHide, true);
 let mvT; addEventListener('mousemove', () => { document.documentElement.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.documentElement.classList.remove('mv'), 2500); });
 setInterval(() => {
   const r = remMs();
   document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); }); const bd = brk().dur; document.querySelectorAll('[data-brk-bar]').forEach(e => { e.style.width = (bd ? Math.max(0, Math.min(100, br / bd * 100)) : 100).toFixed(1) + '%'; });
   const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
   document.querySelectorAll('[data-decl]').forEach(e => { const r = Math.max(0, +e.dataset.decl - Date.now()); e.textContent = clk(r); e.classList.toggle('low', r <= 15000); });
+  document.querySelectorAll('[data-declbar]').forEach(e => { const f = Math.max(0, +e.dataset.declbar - Date.now()) / DECL_MS; e.style.width = (f * 100).toFixed(1) + '%'; e.style.background = declCol(f); });
+  if (tipFor && !tipFor.isConnected) tipHide();
   if (isOwner() && (S.decl || []).some(d => d.end <= Date.now())) {
     S.decl = S.decl.filter(d => { if (d.end > Date.now()) return true; const l = findL(d.id), x = l && l[d.L] && l[d.L][d.n]; if (x && x.auto && x.r == null) delete x.auto; return false; });
     save();
