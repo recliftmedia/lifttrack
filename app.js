@@ -1,0 +1,416 @@
+// LiftTrack · gestione gare di powerlifting (regolamento IPF/FIPL)
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { if (v == null) return null; const s = String(v).trim().replace(',', '.'); if (s === '') return null; const n = parseFloat(s); return isFinite(n) ? n : null; };
+const fmt = w => w == null || w === '' ? '—' : Number(w).toLocaleString('it-IT', { maximumFractionDigits: 2 });
+const uid = () => Math.random().toString(36).slice(2, 9);
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+/* ---------- regolamento ---------- */
+const LN = { S: 'Squat', B: 'Panca', D: 'Stacco' };
+const DIVS = ['Sub-Junior', 'Junior', 'Open', 'Master 1', 'Master 2', 'Master 3', 'Master 4'];
+const WC = { M: [59, 66, 74, 83, 93, 105, 120], F: [47, 52, 57, 63, 69, 76, 84] };
+// Coefficienti IPF GL (IPF, marzo 2020): [A, B, C]
+const GLC = {
+  M: { C: { PL: [1199.72839, 1025.18162, 0.00921], B: [320.98041, 281.40258, 0.01008] }, E: { PL: [1236.25115, 1449.21864, 0.01644], B: [381.22073, 733.79378, 0.02398] } },
+  F: { C: { PL: [610.32796, 1045.59282, 0.03048], B: [142.40398, 442.52671, 0.04724] }, E: { PL: [758.63878, 949.31382, 0.02435], B: [221.82209, 357.00377, 0.02937] } },
+};
+// [kg, colore, altezza, spessore] per il disegno del bilanciere
+const PLATES = [[25, '#d7262b', 176, 22], [20, '#1f5fbf', 176, 20], [15, '#f2c230', 156, 18], [10, '#2e9b4f', 132, 16], [5, '#f3f3f0', 100, 14], [2.5, '#2a2a2a', 82, 12], [1.25, '#c9ccd0', 66, 10], [0.5, '#c9ccd0', 52, 8], [0.25, '#c9ccd0', 46, 7]];
+const LOGO = '<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><rect x="0" y="11" width="30" height="4" rx="1" fill="#9a9da2"/><rect x="5" y="1" width="6" height="24" rx="1.5" fill="#d7262b"/><rect x="12" y="4" width="4" height="18" rx="1" fill="#1f5fbf"/></svg>';
+
+const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
+const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, lot: null, flight: 'A', team: '', rack: '', S: att3(), B: att3(), D: att3() }, o);
+const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, upd: 0 });
+function sample(name) {
+  const s = blank(name);
+  s.meet = { name: name || 'Gara di esempio', date: '', place: '', events: 'SBD' };
+  const R = [['Giulia Ferri', 'F', 'Open', 62.4, 'Barbell Torino', 120, 62.5, 140], ['Marta Colombo', 'F', 'Junior', 56.1, 'Forza Verona', 95, 50, 120], ['Sara Gentile', 'F', 'Open', 68.7, 'Powerhouse Bari', 135, 72.5, 160], ['Elena Rinaldi', 'F', 'Master 1', 74.9, 'Barbell Torino', 110, 60, 135], ['Chiara Bassi', 'F', 'Open', 51.6, 'Forza Verona', 90, 52.5, 115], ['Francesca Moretti', 'F', 'Sub-Junior', 59.8, 'Powerhouse Bari', 85, 45, 110], ['Luca Bianchi', 'M', 'Open', 82.6, 'Barbell Torino', 220, 145, 250], ['Marco De Santis', 'M', 'Open', 92.1, 'Forza Verona', 235, 155, 265], ['Andrea Galli', 'M', 'Junior', 73.4, 'Powerhouse Bari', 185, 120, 220], ['Davide Conti', 'M', 'Open', 104.3, 'Barbell Torino', 260, 170, 290], ['Matteo Riva', 'M', 'Master 1', 91.7, 'Forza Verona', 200, 140, 240], ['Simone Fabbri', 'M', 'Open', 81.9, 'Powerhouse Bari', 210, 140, 245], ['Paolo Greco', 'M', 'Open', 118.5, 'Barbell Torino', 280, 185, 300], ['Riccardo Villa', 'M', 'Sub-Junior', 65.2, 'Forza Verona', 160, 100, 195]];
+  R.forEach((r, i) => { const l = lifter({ name: r[0], sex: r[1], div: r[2], bw: r[3], team: r[4], lot: (i * 5) % 14 + 1, flight: r[1] === 'F' ? 'A' : 'B', rack: `S ${8 + i % 5} · P ${3 + i % 3}` }); l.S[0].w = r[5]; l.B[0].w = r[6]; l.D[0].w = r[7]; s.lifters.push(l); });
+  return s;
+}
+
+/* ---------- stato ---------- */
+let session = null, meet = null, S = blank(), V = {}, ownerPin = null, channel = null;
+let stat = 'Collegamento…', statOk = false, hist = [], arm = null, lastShow = false, writing = false, dirty = false;
+let home = { tab: 'login', msg: '', ok: false, meets: null, busy: false, recovery: false };
+let jmsg = '', loadErr = '';
+
+const isOwner = () => !!(session && meet && session.user.id === meet.owner);
+const evs = () => S.meet.events === 'B' ? ['B'] : ['S', 'B', 'D'];
+const findL = id => S.lifters.find(l => l.id === id);
+const flights = () => [...new Set(S.lifters.map(l => l.flight || 'A'))].sort();
+function wclass(l) { if (!l.bw) return '—'; const c = WC[l.sex].slice(); if (l.div === 'Sub-Junior' || l.div === 'Junior') c.unshift(l.sex === 'M' ? 53 : 43); for (const x of c) if (l.bw <= x) return x + ''; return c[c.length - 1] + '+'; }
+const best = (l, L) => Math.max(0, ...l[L].filter(a => a.r === true && a.w != null).map(a => +a.w));
+const total = l => evs().every(L => best(l, L) > 0) ? evs().reduce((s, L) => s + best(l, L), 0) : 0;
+function gl(l) { const t = total(l); if (!t || !l.bw) return 0; const [A, B, C] = GLC[l.sex][l.eq][S.meet.events === 'B' ? 'B' : 'PL']; return t * 100 / (A - B * Math.exp(-C * l.bw)); }
+const key = (l, L, n) => `${l.id}.${L}.${n}`;
+const sexW = s => s === 'F' ? 'Donne' : 'Uomini';
+const cat = l => `${l.sex === 'F' ? 'F' : 'M'} ${wclass(l)} kg · ${l.div}${l.eq === 'E' ? ' · Equipped' : ''}`;
+function queue(L = S.cur.lift, F = S.cur.flight) {
+  if (!evs().includes(L)) return [];
+  const q = [];
+  for (const l of S.lifters) { if ((l.flight || 'A') !== F) continue; const a = l[L]; const n = a.findIndex(x => x.r == null); if (n < 0) continue; q.push({ l, n, w: a[n].w, auto: !!a[n].auto }); }
+  // ordine IPF: giro per giro, peso crescente, a parità il lotto più basso
+  return q.sort((x, y) => x.n - y.n || ((x.w ?? 1e9) - (y.w ?? 1e9)) || ((x.l.lot ?? 999) - (y.l.lot ?? 999)));
+}
+function nextBlock() { const b = evs().flatMap(L => flights().map(F => [L, F])); return b.find(([L, F]) => queue(L, F).length); }
+const remMs = () => Math.max(0, S.clock.run ? S.clock.end - Date.now() : S.clock.rem);
+const clk = r => { const s = Math.ceil(r / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const showOn = () => !!(S.show && Date.now() - S.show.t < 9000);
+
+/* ---------- percorsi ---------- */
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'risultati', 'giudice'];
+const REGIA = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni'];
+function parse() {
+  const p = location.pathname.split('/').filter(Boolean);
+  if (p[0] !== 'g' || !p[1]) return { home: true };
+  let v = p[2] || 'gara', seat = null;
+  if (v === 'giudice') { seat = +p[3]; if (!(seat >= 1 && seat <= 3)) v = 'gara'; }
+  if (!VIEWS.includes(v)) v = 'gara';
+  return { slug: decodeURIComponent(p[1]).toLowerCase(), v, seat };
+}
+let R = parse();
+const base = () => `/g/${meet.slug}`;
+const href = v => v === 'gara' ? base() : `${base()}/${v}`;
+const full = v => location.origin + href(v);
+function nav(url) { if (url !== location.pathname) history.pushState(null, '', url); onRoute(); }
+
+/* ---------- sincronizzazione ---------- */
+function setStat(t, ok) { stat = t; statOk = !!ok; const e = $('#stat'); if (e) { e.textContent = t; e.classList.toggle('ok', statOk); } }
+async function writeDb() {
+  if (writing) { dirty = true; return; }
+  writing = true;
+  const { error } = await sb.from('meets').update({ state: S, updated_at: new Date().toISOString() }).eq('id', meet.id);
+  if (error) setStat('Salvataggio non riuscito: ' + error.message); else setStat('Online · salvato', true);
+  writing = false;
+  if (dirty) { dirty = false; writeDb(); }
+}
+function save() { if (!isOwner()) return; S.upd = Date.now(); render(); writeDb(); }
+function mutate(fn) { if (!isOwner()) return; hist.push(JSON.stringify(S)); if (hist.length > 40) hist.shift(); fn(); save(); }
+function applyRemote(st) {
+  if (!st || typeof st !== 'object') return;
+  if (st.upd !== S.upd && (!(writing || dirty) || st.upd > S.upd)) { S = Object.assign(blank(), st); render(); checkVotes(); }
+}
+function applyVote(row) { if (!row || !(row.seat >= 1 && row.seat <= 3)) return; V[row.seat] = row; render(); checkVotes(); }
+
+async function loadMeet(slug) {
+  if (channel) { sb.removeChannel(channel); channel = null; }
+  meet = null; V = {}; ownerPin = null; hist = []; loadErr = ''; S = blank();
+  render();
+  const { data, error } = await sb.from('meets').select('id,slug,owner,state').eq('slug', slug).maybeSingle();
+  if (error) { loadErr = 'Non riesco a raggiungere il database: ' + error.message; render(); return; }
+  if (!data) { loadErr = 'Gara non trovata. Controlla l’indirizzo.'; render(); return; }
+  meet = { id: data.id, slug: data.slug, owner: data.owner };
+  S = Object.assign(blank(), data.state || {});
+  const vs = await sb.from('votes').select('*').eq('meet_id', meet.id);
+  (vs.data || []).forEach(r => { V[r.seat] = r; });
+  if (isOwner()) loadPin();
+  channel = sb.channel('meet-' + meet.id)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'meets', filter: `id=eq.${meet.id}` }, p => applyRemote(p.new && p.new.state))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'votes', filter: `meet_id=eq.${meet.id}` }, p => applyVote(p.new))
+    .subscribe(st => { if (st === 'SUBSCRIBED') setStat('Online · tempo reale', true); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setStat('Tempo reale non disponibile, aggiorno ogni 15 s'); });
+  render();
+}
+async function loadPin() { const { data } = await sb.from('meet_secrets').select('judge_pin').eq('meet_id', meet.id).maybeSingle(); ownerPin = data ? data.judge_pin : null; render(); }
+// rete di sicurezza se il tempo reale cade
+setInterval(async () => {
+  if (!meet || document.visibilityState !== 'visible' || statOk && stat.includes('tempo reale')) return;
+  const { data } = await sb.from('meets').select('state').eq('id', meet.id).maybeSingle();
+  if (data) applyRemote(data.state);
+  const vs = await sb.from('votes').select('*').eq('meet_id', meet.id);
+  (vs.data || []).forEach(r => { V[r.seat] = r; });
+  checkVotes();
+}, 15000);
+
+const judgePin = () => isOwner() ? ownerPin : lsGet('lt-pin-' + meet.id);
+async function sendVote(seat, rec) {
+  V[seat] = Object.assign({ seat }, rec); jmsg = ''; render();
+  const { error } = await sb.rpc('cast_vote', { p_meet: meet.id, p_pin: judgePin(), p_seat: seat, p_k: rec.k, p_v: rec.v, p_c: rec.c });
+  if (error) { V[seat] = null; jmsg = /PIN/i.test(error.message) ? 'PIN non valido: inseriscilo di nuovo.' : 'Voto non inviato, riprova.'; if (/PIN/i.test(error.message)) lsSet('lt-pin-' + meet.id, null); render(); }
+}
+function checkVotes() {
+  if (!isOwner() || !REGIA.includes(R.v)) return;
+  const c = queue()[0]; if (!c || c.w == null) return;
+  const k = key(c.l, S.cur.lift, c.n);
+  const vs = [1, 2, 3].map(i => V[i] && V[i].k === k ? V[i] : null);
+  if (vs.every(Boolean) && !(S.show && S.show.k === k)) { const good = vs.filter(v => v.v === 1).length >= 2; decide(good, vs.map(v => ({ v: v.v, c: v.c || null }))); }
+}
+
+/* ---------- azioni ---------- */
+function decide(good, lights) {
+  const c = queue()[0]; if (!c || c.w == null) return;
+  const L = S.cur.lift;
+  mutate(() => {
+    const l = findL(c.l.id), a = l[L];
+    a[c.n].r = good; delete a[c.n].auto;
+    if (c.n < 2 && a[c.n + 1].w == null) { a[c.n + 1].w = good ? +c.w + 2.5 : +c.w; a[c.n + 1].auto = true; }
+    S.show = { k: key(l, L, c.n), id: l.id, L, n: c.n, w: c.w, good, lights: lights || [0, 1, 2].map(() => ({ v: good ? 1 : 0, c: null })), t: Date.now() };
+    S.clock = { run: false, end: 0, rem: 60000 };
+  });
+}
+const slugify = s => (s || 'gara').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'gara';
+const ACT = {
+  lift: v => mutate(() => { S.cur.lift = v; }),
+  good: () => decide(true), bad: () => decide(false),
+  clock: () => { if (!isOwner()) return; S.clock = S.clock.run ? { run: false, end: 0, rem: remMs() } : { run: true, end: Date.now() + (remMs() || 60000), rem: 0 }; save(); },
+  creset: () => { if (!isOwner()) return; S.clock = { run: false, end: 0, rem: 60000 }; save(); },
+  undo: () => { const p = hist.pop(); if (p && isOwner()) { S = JSON.parse(p); save(); } },
+  st: v => { const [id, L, i] = v.split('|'); mutate(() => { const a = findL(id)[L][+i]; a.r = a.r == null ? true : a.r === true ? false : null; if (a.r != null) delete a.auto; }); },
+  go: v => { const [L, F] = v.split('|'); mutate(() => { S.cur = { lift: L, flight: F }; }); },
+  add: () => mutate(() => { const lots = S.lifters.map(l => l.lot || 0); S.lifters.push(lifter({ lot: (lots.length ? Math.max(...lots) : 0) + 1, flight: flights().slice(-1)[0] || 'A' })); }),
+  del: v => { if (arm !== v) { arm = v; render(); return; } arm = null; mutate(() => { S.lifters = S.lifters.filter(l => l.id !== v); }); },
+  csv: () => {
+    const t = $('#csv').value.trim(); if (!t) return;
+    const rows = t.split(/\r?\n/).map(r => r.split(/\t|;|,(?=\S)/).map(x => x.trim()));
+    if (/nome/i.test(rows[0][0])) rows.shift();
+    mutate(() => { rows.forEach(r => { if (!r[0]) return; const l = lifter({ name: r[0], sex: /^f/i.test(r[1] || '') ? 'F' : 'M', div: DIVS.find(d => d.toLowerCase() === (r[2] || '').toLowerCase()) || 'Open', eq: /^e/i.test(r[3] || '') ? 'E' : 'C', bw: num(r[4]), lot: num(r[5]), flight: (r[6] || 'A').toUpperCase(), team: r[7] || '' }); l.S[0].w = num(r[8]); l.B[0].w = num(r[9]); l.D[0].w = num(r[10]); S.lifters.push(l); }); });
+  },
+  sample: () => mutate(() => { S = Object.assign(sample(S.meet.name), { upd: S.upd }); }),
+  reset: () => { if (arm !== 'reset') { arm = 'reset'; render(); return; } arm = null; mutate(() => { S = blank(S.meet.name); }); },
+  delmeet: async () => { if (arm !== 'delmeet') { arm = 'delmeet'; render(); return; } arm = null; const { error } = await sb.from('meets').delete().eq('id', meet.id); if (!error) { meet = null; home.meets = null; nav('/'); } else setStat('Eliminazione non riuscita'); },
+  exp: async (v, b) => { try { await navigator.clipboard.writeText(JSON.stringify(S)); b.textContent = 'Copiato'; } catch (e) { $('#json').value = JSON.stringify(S); b.textContent = 'Copia dal riquadro sotto'; } },
+  imp: () => { try { const d = JSON.parse($('#json').value); if (!Array.isArray(d.lifters)) throw 0; mutate(() => { S = Object.assign(blank(), d); }); } catch (e) { $('#jmsg').textContent = 'Il testo non è un backup LiftTrack valido.'; } },
+  copy: async (v, b) => { try { await navigator.clipboard.writeText(v); b.textContent = 'Copiato'; setTimeout(() => { b.textContent = 'Copia'; }, 1500); } catch (e) { b.textContent = 'Selezionalo e copia'; } },
+  newpin: async () => { const p = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); const { error } = await sb.from('meet_secrets').update({ judge_pin: p }).eq('meet_id', meet.id); if (!error) { ownerPin = p; render(); } },
+  vote: (v, b) => { const c = queue()[0]; if (!c) return; sendVote(R.seat, { k: key(c.l, S.cur.lift, c.n), v: +v, c: b.dataset.c || null }); },
+  unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
+  hometab: v => { home.tab = v; home.msg = ''; render(); },
+  logout: async () => { await sb.auth.signOut(); },
+  forgot: async () => {
+    const em = ($('#em') || {}).value; if (!em) { home.msg = 'Scrivi prima la tua email.'; home.ok = false; render(); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/' });
+    home.msg = error ? error.message : 'Ti abbiamo mandato una mail per scegliere una nuova password.'; home.ok = !error; render();
+  },
+};
+
+/* ---------- componenti ---------- */
+function plan(w) { let side = ((+w || 0) - 25) / 2; const out = []; if (side < 0) return out; for (const [p] of PLATES) { while (side >= p - 1e-9) { out.push(p); side -= p; } } return out; }
+function platesSVG(w) {
+  const ps = plan(w).map(p => PLATES.find(x => x[0] === p)); const sw = ps.reduce((s, p) => s + p[3] + 2, 0) + 18;
+  const inner = 150, half = Math.max(320, inner + sw + 40), W = half * 2, H = 200, cy = 100; let g = '';
+  const draw = dir => {
+    let x = half + dir * inner; g += `<rect x="${dir > 0 ? x : x - 8}" y="${cy - 30}" width="8" height="60" rx="2" fill="#8d9096"/>`; x += dir * 8;
+    for (const p of ps) { const [, col, h, t] = p; const rx = dir > 0 ? x : x - t; g += `<rect x="${rx}" y="${cy - h / 2}" width="${t}" height="${h}" rx="3" fill="${col}" stroke="rgba(0,0,0,.45)"/><rect x="${rx + 1}" y="${cy - h / 2 + 3}" width="2" height="${h - 6}" fill="rgba(255,255,255,.28)"/>`; x += dir * (t + 2); }
+    const cx = dir > 0 ? x : x - 14; g += `<rect x="${cx}" y="${cy - 22}" width="14" height="44" rx="3" fill="#b9bcc1" stroke="rgba(0,0,0,.4)"/>`;
+  };
+  draw(1); draw(-1);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Carico: ${esc(fmt(w))} kg"><rect x="10" y="${cy - 5}" width="${W - 20}" height="10" rx="5" fill="#9a9da2"/><rect x="${half - inner + 8}" y="${cy - 6}" width="${(inner - 8) * 2}" height="12" rx="3" fill="#7a7d82"/>${g}</svg>`;
+}
+function loadText(w) { if (w == null) return 'Peso non dichiarato'; if (+w < 25) return 'Sotto il peso di bilanciere e fermi (25 kg)'; const p = plan(w), rest = Math.round((((+w) - 25) / 2 - p.reduce((a, b) => a + b, 0)) * 100) / 100; return `Per lato: ${p.length ? p.map(fmt).join(' · ') : 'nessun disco'} + fermo 2,5${rest ? ` (mancano ${fmt(rest)} kg per lato)` : ''}`; }
+function lightsHTML(L, cls = '') { const ls = L || [null, null, null]; return `<div class="lights ${cls} ${L ? 'on' : ''}">${ls.map(x => `<span class="lt ${x ? (x.v ? 'w' : 'r') : ''}">${x && !x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>`; }
+const chip = (x, cur) => `<span class="chip ${x.r === true ? 'g' : x.r === false ? 'n' : cur ? 'cur' : ''} ${x.auto && x.r == null ? 'auto' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`;
+function subject() { if (showOn()) { const l = findL(S.show.id); if (l) return { l, n: S.show.n, w: S.show.w, L: S.show.L }; } const c = queue()[0]; return c ? Object.assign(c, { L: S.cur.lift }) : null; }
+function banner() { if (!showOn()) return ''; const l = findL(S.show.id); return `<div class="banner ${S.show.good ? 'g' : 'n'}">${S.show.good ? 'Valida' : 'Nulla'} · ${esc(l ? l.name : '')} · ${esc(fmt(S.show.w))} kg</div>`; }
+const backLink = () => isOwner() ? `<a class="back" href="${href('gara')}">← Regia</a>` : '';
+
+/* ---------- schermate ---------- */
+function topbar(tabs) {
+  return `<header class="top"><a class="brand" href="/">${LOGO}<span>LiftTrack</span></a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session ? `<span class="user">${esc(session.user.email)}<button data-act="logout">Esci</button></span>` : ''}</header>`;
+}
+function shell(inner) {
+  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['impostazioni', 'Impostazioni']];
+  return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${inner}</main>`;
+}
+const emptyMeet = () => `<div class="card empty"><h2>Nessun atleta in gara</h2><p class="note">Aggiungi gli atleti o carica gli atleti di esempio per provare tutte le schermate.</p><div class="row" style="justify-content:center"><button class="primary" data-act="sample">Carica atleti di esempio</button><a href="${href('atleti')}"><button>Inserisci atleti</button></a></div></div>`;
+
+function vHome() {
+  if (home.recovery) return topbar() + `<main class="home"><h1>Nuova password</h1><form class="card auth" id="f-newpass"><label>Nuova password<input id="np" type="password" autocomplete="new-password" minlength="8" required></label><button class="primary">Salva password</button>${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}</form></main>`;
+  if (!session) {
+    const login = home.tab === 'login';
+    return topbar() + `<main class="home"><div><h1>Le tue gare, dalla pedana alla diretta</h1><p class="lead">Regia, luci dei giudici dal telefono, tabellone, overlay per OBS e risultati live secondo il regolamento IPF.</p></div>
+    <form class="card auth" id="f-auth"><div class="mtab"><button type="button" data-act="hometab" data-v="login" class="${login ? 'on' : ''}">Accedi</button><button type="button" data-act="hometab" data-v="signup" class="${login ? '' : 'on'}">Crea account</button></div>
+    <label>Email<input id="em" type="email" autocomplete="email" required></label><label>Password<input id="pw" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" minlength="8" required></label>
+    <button class="primary" ${home.busy ? 'disabled' : ''}>${login ? 'Accedi' : 'Crea account'}</button>${login ? '<button type="button" data-act="forgot">Password dimenticata?</button>' : ''}
+    ${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}</form>
+    <p class="note">Giudici, pubblico e OBS non hanno bisogno di un account: basta l’indirizzo della gara che trovi nella sezione Schermi.</p></main>`;
+  }
+  const loadingM = home.meets == null; if (loadingM) loadMeets();
+  const ms = home.meets || [];
+  return topbar() + `<main class="home"><h1>Le tue gare</h1>
+  <section class="card">${loadingM ? '<p class="note">Caricamento…</p>' : ms.length ? `<ul class="mlist">${ms.map(m => `<li><a href="/g/${esc(m.slug)}">${esc(m.state && m.state.meet && m.state.meet.name || m.slug)}<small>/g/${esc(m.slug)} · ${(m.state && m.state.lifters || []).length} atleti</small></a><a href="/g/${esc(m.slug)}"><button>Apri regia</button></a></li>`).join('')}</ul>` : '<p class="note">Non hai ancora creato gare.</p>'}</section>
+  <form class="card auth" id="f-new"><h3 style="margin:0">Nuova gara</h3><label>Nome della gara<input id="mn" required maxlength="80" placeholder="Trofeo d’Inverno Classic"></label><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="ms" type="checkbox" style="width:22px;min-height:22px"> Inserisci atleti di esempio</label><button class="primary" ${home.busy ? 'disabled' : ''}>Crea gara</button>${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}</form></main>`;
+}
+async function loadMeets() {
+  home.meets = [];
+  const { data, error } = await sb.from('meets').select('slug,state,updated_at').eq('owner', session.user.id).order('updated_at', { ascending: false });
+  home.meets = error ? [] : data; if (error) { home.msg = error.message; home.ok = false; }
+  if (R.home) render();
+}
+
+function vGara() {
+  if (!S.lifters.length) return shell(emptyMeet());
+  const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0];
+  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">Flight ${esc(f)}</option>`).join('')}</select><span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
+  let body;
+  if (c) {
+    const a = c.l[L], k = key(c.l, L, c.n);
+    body = `<div class="who-row"><div><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(cat(c.l))} · Lotto ${esc(c.l.lot ?? '—')}${c.l.rack ? ' · Rack ' + esc(c.l.rack) : ''}</div></div><div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${c.n + 1}° tentativo${c.auto ? ' · da confermare' : ''}</span></div></div>
+    <div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div>
+    <div class="barfig">${platesSVG(c.w)}<p class="load">${esc(loadText(c.w))}</p></div>
+    <div class="ctl"><div style="display:flex;align-items:center;gap:10px">${lightsHTML(showOn() ? S.show.lights : null)}<span class="votes" title="Voti ricevuti dai giudici">${[1, 2, 3].map(i => `<i class="${V[i] && V[i].k === k ? 'in' : ''}"></i>`).join('')}</span></div><div class="clock" data-clock>${clk(remMs())}</div>
+    <div class="btns"><button class="b-good" data-act="good">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad">Nulla<kbd>N</kbd></button><button data-act="clock">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button data-act="creset">1:00</button><button data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla</button></div></div>`;
+  } else {
+    const nb = nextBlock();
+    body = `<div class="done"><h2>${LN[L]} · Flight ${esc(F)} completato</h2>${nb ? `<button data-act="go" data-v="${nb[0]}|${esc(nb[1])}">Vai a ${LN[nb[0]]} · Flight ${esc(nb[1])}</button>` : `<p>Gara conclusa. Le classifiche sono definitive.</p><a href="${href('classifiche')}"><button>Vedi classifiche</button></a>`}<button data-act="undo" ${hist.length ? '' : 'disabled'} style="background:#1f2124;color:#f4f3ef">Annulla ultima azione</button></div>`;
+  }
+  const order = `<aside class="card next"><h3>Ordine di chiamata</h3>${q.length ? `<ol>${q.slice(0, 14).map((x, i) => `<li><span>${i + 1}</span><span>${esc(x.l.name || 'Senza nome')}<small>${x.n + 1}° tentativo · lotto ${esc(x.l.lot ?? '—')}</small></span><b>${esc(fmt(x.w))}${x.auto ? '?' : ''}</b></li>`).join('')}</ol>` : '<p class="note">Nessun tentativo in attesa in questo flight.</p>'}<p class="note">Il “?” indica un peso proposto in automatico, da confermare con l’atleta.</p></aside>`;
+  const rows = S.lifters.filter(l => (l.flight || 'A') === F).sort((a, b) => (a.lot ?? 999) - (b.lot ?? 999));
+  const tbl = `<section class="card"><h3>Flight ${esc(F)} · ${LN[L]}</h3><div class="scroll"><table class="ft"><thead><tr><th class="n">Lotto</th><th>Atleta</th><th>Categoria</th><th class="n">PC</th><th>1°</th><th>2°</th><th>3°</th>${evs().map(x => `<th class="n">${LN[x]}</th>`).join('')}<th class="n">Totale</th><th class="n">GL</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td>${esc(cat(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${l[L].map((x, i) => { const prev = i ? l[L][i - 1] : null; const warn = prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}° tentativo"><button data-act="st" data-v="${l.id}|${L}|${i}" aria-label="Cambia esito">${x.r === true ? '✓' : x.r === false ? '✕' : '·'}</button></span></td>`; }).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div><p class="note">Correggi pesi ed esiti direttamente qui. Il pulsante accanto al peso passa da · a ✓ a ✕. Scorciatoie: G valida, N nulla, Spazio orologio, Z annulla.</p></section>`;
+  return shell(`<div class="gara"><section class="stage">${top}${body}</section>${order}</div>${tbl}`);
+}
+function vAtleti() {
+  const ls = [...S.lifters].sort((a, b) => (a.flight || '').localeCompare(b.flight || '') || (a.lot ?? 999) - (b.lot ?? 999));
+  const inp = (l, f, cls = '') => `<input id="f-${l.id}-${f}" class="${cls}" data-f="${l.id}|${f}" value="${esc(l[f] ?? '')}" ${f === 'bw' || f === 'lot' ? 'inputmode="decimal"' : ''} aria-label="${f}">`;
+  const sel = (l, f, opts) => `<select id="f-${l.id}-${f}" data-f="${l.id}|${f}" aria-label="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${l[f] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return shell(`<section class="card"><h3>Atleti iscritti · ${S.lifters.length}</h3>${ls.length ? `<div class="scroll"><table class="at"><thead><tr><th>Lotto</th><th>Nome e cognome</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th>Peso corporeo</th><th>Cat.</th><th>Flight</th><th>Squadra</th><th>Rack</th>${evs().map(x => `<th>Apertura ${LN[x]}</th>`).join('')}<th></th></tr></thead><tbody>${ls.map(l => `<tr><td>${inp(l, 'lot', 'w-s')}</td><td>${inp(l, 'name', 'w-l')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw', 'w-m')}</td><td class="n">${esc(wclass(l))}</td><td>${inp(l, 'flight', 'w-s')}</td><td>${inp(l, 'team', 'w-l')}</td><td>${inp(l, 'rack', 'w-m')}</td>${evs().map(x => `<td><input id="o-${l.id}-${x}" class="w-m" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td><button class="danger ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Ancora nessun atleta.</p>'}
+  <div class="row"><button class="primary" data-act="add">+ Aggiungi atleta</button>${ls.length ? '' : '<button data-act="sample">Carica atleti di esempio</button>'}</div></section>
+  <section class="card"><h3>Importa da foglio di calcolo</h3><p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; lotto; flight; squadra; apertura squat; apertura panca; apertura stacco.</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140"></textarea><div class="row"><button data-act="csv">Importa righe</button></div></section>`);
+}
+function resultsHTML() {
+  const ev = evs(), G = new Map();
+  for (const l of S.lifters) { const k = [l.sex === 'F' ? 0 : 1, l.eq, DIVS.indexOf(l.div), parseFloat(wclass(l)) || 999, wclass(l).includes('+') ? 1 : 0].join('|'); if (!G.has(k)) G.set(k, { t: `${sexW(l.sex)} · ${l.eq === 'E' ? 'Equipped' : 'Classic'} · ${l.div} · ${wclass(l)} kg`, ls: [] }); G.get(k).ls.push(l); }
+  const keys = [...G.keys()].sort((a, b) => { const x = a.split('|'), y = b.split('|'); for (let i = 0; i < 5; i++) { const d = isNaN(x[i]) ? x[i].localeCompare(y[i]) : x[i] - y[i]; if (d) return d; } return 0; });
+  // classifica: totale, poi peso corporeo più basso, poi lotto
+  const rank = ls => ls.sort((a, b) => total(b) - total(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999));
+  const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l)).sort((a, b) => gl(b) - gl(a)).slice(0, 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)} GL</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
+  if (!S.lifters.length) return '<div class="card empty"><h2>Nessun risultato</h2><p class="note">I risultati compaiono qui appena iniziano le alzate.</p></div>';
+  return `${bl ? `<div class="bls">${bl}</div>` : ''}${keys.map(k => { const g = G.get(k); let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt"><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">PC</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">GL</th></tr></thead><tbody>${rank(g.ls).map(l => { const t = total(l); return `<tr><td class="n">${t ? ++p : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('')}<p class="note">Punti IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il lotto. Senza un’alzata valida in ogni prova il totale non è assegnato.</p>`;
+}
+const vClass = () => shell(resultsHTML());
+function vSchermi() {
+  const C = [['tabellone', 'Tabellone', 'Schermo grande per pubblico e commentatori: atleta, peso, dischi, luci e orologio.'], ['overlay', 'Overlay per OBS', 'Fascia in basso su sfondo trasparente. In OBS: Sorgente → Browser, incolla l’indirizzo, larghezza 1920 e altezza 1080.'], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde pieno, se preferisci la cattura finestra con chroma key.'], ['giudice/1', 'Giudice 1 · laterale sinistro', 'Da aprire sul telefono del giudice, con il PIN qui sotto.'], ['giudice/2', 'Giudice 2 · centrale', 'Da aprire sul telefono del capo giudice, con il PIN qui sotto.'], ['giudice/3', 'Giudice 3 · laterale destro', 'Da aprire sul telefono del giudice, con il PIN qui sotto.'], ['risultati', 'Risultati live', 'Classifiche aggiornate in tempo reale, da condividere con pubblico e atleti.']];
+  return shell(`<section class="card"><h3>PIN dei giudici</h3><div class="row" style="margin-top:0"><span class="pin">${esc(ownerPin || '······')}</span><button data-act="newpin">Genera nuovo PIN</button></div><p class="note">I giudici lo inseriscono una volta sola sul telefono. Cambialo se pensi che lo conosca qualcun altro.</p></section>
+  <div class="grid2">${C.map(([h, t, d]) => `<div class="card scr"><h3>${t}</h3><p class="note" style="margin:0">${d}</p><div class="url"><input readonly value="${esc(full(h))}" aria-label="Indirizzo ${t}" onfocus="this.select()"><button data-act="copy" data-v="${esc(full(h))}">Copia</button></div><a class="btn" href="${href(h)}">Apri</a></div>`).join('')}</div>`);
+}
+function vImpost() {
+  const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
+  return shell(`<section class="card"><h3>Dati della gara</h3><div class="grid2">${f('name', 'Nome della gara')}${f('date', 'Data', 'date')}${f('place', 'Luogo')}<label>Specialità<select id="m-events" data-m="events"><option value="SBD" ${m.events !== 'B' ? 'selected' : ''}>Powerlifting (squat, panca, stacco)</option><option value="B" ${m.events === 'B' ? 'selected' : ''}>Solo panca</option></select></label></div><p class="note">Regolamento di riferimento: IPF/FIPL. Categorie di peso IPF (53 kg e 43 kg solo Sub-Junior e Junior), orologio da 1 minuto, decisione a maggioranza di 2 giudici su 3, bilanciere 20 kg con fermi da 2,5 kg.</p></section>
+  <section class="card"><h3>Dati e backup</h3><div class="row" style="margin-top:0"><button data-act="exp">Copia backup della gara</button><button data-act="sample">Carica atleti di esempio</button><button class="danger ${arm === 'reset' ? 'arm' : ''}" data-act="reset">${arm === 'reset' ? 'Conferma: svuota tutto' : 'Svuota gara'}</button></div><p class="note">Per ripristinare un backup incollalo qui sotto.</p><textarea id="json" placeholder="Incolla qui il backup"></textarea><div class="row"><button data-act="imp">Ripristina backup</button><span id="jmsg" class="note"></span></div></section>
+  <section class="card"><h3>Elimina gara</h3><p class="note">Cancella definitivamente la gara, i suoi atleti e i risultati. Non si può annullare.</p><button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina questa gara'}</button></section>`);
+}
+function vTab() {
+  const s = subject(), q = queue(), L = S.cur.lift;
+  return `${backLink()}<div class="tb">${banner()}<div class="tb-h" style="${showOn() ? 'margin-top:9vh' : ''}"><span>${esc(S.meet.name)}</span><span>${LN[L]} · Flight ${esc(S.cur.flight)}${s ? ` · ${s.n + 1}° giro` : ''}</span></div>
+  ${s ? `<div class="tb-main"><div><div class="tb-nm">${esc(s.l.name)}</div><div class="tb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}</div><div class="chips big">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="tb-kg"><b>${esc(fmt(s.w))}</b><small>kg</small><span>${LN[s.L]} · ${s.n + 1}° tentativo</span></div></div>
+  <div class="tb-bar">${platesSVG(s.w)}</div>
+  <div class="tb-low">${lightsHTML(showOn() ? S.show.lights : null, 'xl')}<div class="clock xl" data-clock>${clk(remMs())}</div></div>
+  <div class="tb-next"><span>Prossimi</span>${q.filter(x => x.l.id !== s.l.id).slice(0, 3).map(x => `<span><b>${esc(x.l.name)}</b> ${esc(fmt(x.w))} kg</span>`).join('') || '<span>—</span>'}</div>` : `<div class="tb-done">${S.lifters.length ? 'Pausa · in attesa del prossimo flight' : esc(S.meet.name)}</div>`}</div>`;
+}
+function vOverlay() {
+  const s = subject(); if (!s) return backLink();
+  const parts = evs().filter(x => x !== s.L && best(s.l, x)).map(x => `${LN[x]} ${fmt(best(s.l, x))}`).join(' · ');
+  return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
+}
+function vJudge(seat) {
+  const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
+  const head = `<header><b>Giudice ${seat}</b> · ${pos} · ${esc(S.meet.name)}</header>`;
+  if (!judgePin()) {
+    if (isOwner()) return `${backLink()}<div class="jd">${head}<p>Caricamento del PIN…</p></div>`;
+    return `<div class="jd">${head}<form class="jpin" id="f-pin"><p>Inserisci il PIN dei giudici che ti ha dato l’organizzatore.</p><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required aria-label="PIN"><button>Entra</button>${jmsg ? `<p class="msg">${esc(jmsg)}</p>` : ''}</form></div>`;
+  }
+  const c = queue()[0];
+  let body = '<p>In attesa del prossimo atleta.</p>';
+  if (c && c.w != null) {
+    const k = key(c.l, S.cur.lift, c.n), mine = V[seat] && V[seat].k === k ? V[seat] : null;
+    body = `<div class="jd-who">${esc(c.l.name)} · ${esc(fmt(c.w))} kg<small>${LN[S.cur.lift]} · ${c.n + 1}° tentativo · lotto ${esc(c.l.lot ?? '—')}</small></div>${mine ? `<div class="jd-sent ${mine.v ? 'g' : 'n'}">Voto inviato: ${mine.v ? 'Valida' : 'Nulla'}<button data-act="unvote">Cambia voto</button></div>` : `<button class="jd-good" data-act="vote" data-v="1">VALIDA</button><div class="jd-bad"><button data-act="vote" data-v="0" data-c="r">Nulla<span style="background:#fff"></span></button><button data-act="vote" data-v="0" data-c="b">Nulla<span style="background:#2f74e0"></span></button><button data-act="vote" data-v="0" data-c="y">Nulla<span style="background:#f2c230"></span></button></div><p class="note" style="margin:0">I tre pulsanti rossi indicano anche il cartellino: rosso, blu o giallo.</p>`}`;
+  }
+  const last = showOn() ? `<div style="display:flex;align-items:center;gap:14px"><span>Ultima decisione:</span>${lightsHTML(S.show.lights)}</div>` : '';
+  return `${backLink()}<div class="jd">${head}${jmsg ? `<p class="msg">${esc(jmsg)}</p>` : ''}${body}${last}</div>`;
+}
+const vPub = () => { const c = queue()[0]; return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}</header><main class="wrap">${resultsHTML()}</main>`; };
+const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><p class="lead">${session ? 'Questa gara appartiene a un altro account.' : 'Per gestire la gara accedi con l’account dell’organizzatore.'}</p><div class="row">${session ? '' : '<a href="/"><button class="primary">Accedi</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
+
+function render() {
+  const a = document.activeElement, id = a && a.id && $('#app').contains(a) ? a.id : null, val = id ? a.value : null;
+  let ss = null; try { ss = id ? a.selectionStart : null; } catch (e) {}
+  let html, cls;
+  if (R.home) { html = vHome(); cls = 'r-home'; }
+  else if (loadErr) { html = topbar() + `<main class="home"><h1>Ops</h1><p class="lead">${esc(loadErr)}</p><a href="/"><button>Torna all’inizio</button></a></main>`; cls = 'r-home'; }
+  else if (!meet) { html = '<div class="center"><p>Caricamento della gara…</p></div>'; cls = 'r-' + R.v; }
+  else {
+    const v = R.v;
+    cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
+    if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+  }
+  document.body.className = cls;
+  $('#app').innerHTML = html;
+  document.title = meet && !R.home ? `${S.meet.name} · LiftTrack` : 'LiftTrack';
+  if (id) { const n = document.getElementById(id); if (n && n.tagName !== 'BUTTON') { if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') n.value = val; n.focus(); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
+}
+function onRoute() { arm = null; jmsg = ''; R = parse(); if (R.home) { if (channel) { sb.removeChannel(channel); channel = null; } meet = null; render(); } else if (!meet || meet.slug !== R.slug) loadMeet(R.slug); else { render(); checkVotes(); } scrollTo(0, 0); }
+
+/* ---------- eventi ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) { const f = ACT[b.dataset.act]; if (f) f(b.dataset.v, b, e); if (arm && !['del', 'reset', 'delmeet'].includes(b.dataset.act)) { arm = null; render(); } return; }
+  const a = e.target.closest('a[href^="/"]');
+  if (a && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); nav(a.getAttribute('href')); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.w) { const [id, L, i] = d.w.split('|'); mutate(() => { const x = findL(id)[L][+i]; x.w = num(t.value); delete x.auto; }); }
+  else if (d.f) { const [id, f] = d.f.split('|'); mutate(() => { const l = findL(id); if (l) l[f] = f === 'bw' || f === 'lot' ? num(t.value) : f === 'flight' ? (t.value.trim().toUpperCase() || 'A') : t.value; }); }
+  else if (d.o) { const [id, L] = d.o.split('|'); mutate(() => { const l = findL(id); if (l && l[L][0].r == null) l[L][0].w = num(t.value); }); }
+  else if (d.m) { mutate(() => { S.meet[d.m] = t.value; if (d.m === 'events') S.cur.lift = t.value === 'B' ? 'B' : 'S'; }); }
+  else if (t.id === 'sel-flight') mutate(() => { S.cur.flight = t.value; });
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'f-auth') {
+    const email = $('#em').value.trim(), password = $('#pw').value;
+    home.busy = true; home.msg = ''; render();
+    const r = home.tab === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + '/' } });
+    home.busy = false;
+    if (r.error) { home.msg = /invalid login/i.test(r.error.message) ? 'Email o password non corrette.' : r.error.message; home.ok = false; }
+    else if (home.tab === 'signup' && !r.data.session) { home.msg = 'Account creato. Ti abbiamo mandato una mail: clicca il link per confermare, poi accedi.'; home.ok = true; home.tab = 'login'; }
+    render();
+  } else if (f.id === 'f-new') {
+    const name = $('#mn').value.trim(), withSample = $('#ms').checked; if (!name) return;
+    home.busy = true; render();
+    const slug = slugify(name) + '-' + Math.random().toString(36).slice(2, 6);
+    const state = withSample ? sample(name) : blank(name); state.upd = Date.now();
+    const { error } = await sb.from('meets').insert({ slug, state });
+    home.busy = false;
+    if (error) { home.msg = 'Non riesco a creare la gara: ' + error.message; home.ok = false; render(); return; }
+    home.meets = null; home.msg = ''; nav('/g/' + slug);
+  } else if (f.id === 'f-pin') {
+    const pin = $('#pin').value.trim();
+    const { data, error } = await sb.rpc('check_pin', { p_meet: meet.id, p_pin: pin });
+    if (!error && data === true) { lsSet('lt-pin-' + meet.id, pin); jmsg = ''; } else jmsg = 'PIN non corretto.';
+    render();
+  } else if (f.id === 'f-newpass') {
+    const { error } = await sb.auth.updateUser({ password: $('#np').value });
+    home.msg = error ? error.message : 'Password aggiornata.'; home.ok = !error; if (!error) home.recovery = false; render();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!meet || R.home) return;
+  if (e.key === 'Escape' && !REGIA.includes(R.v) && isOwner()) { nav(href('gara')); return; }
+  if (R.v !== 'gara' || !isOwner() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'g') ACT.good(); else if (k === 'n') ACT.bad(); else if (k === 'z') ACT.undo(); else if (k === ' ') { e.preventDefault(); ACT.clock(); }
+});
+addEventListener('popstate', onRoute);
+let mvT; addEventListener('mousemove', () => { document.documentElement.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.documentElement.classList.remove('mv'), 2500); });
+setInterval(() => {
+  const r = remMs();
+  document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); });
+  const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
+}, 250);
+
+sb.auth.onAuthStateChange((ev, s) => {
+  const was = session && session.user.id;
+  session = s;
+  if (ev === 'PASSWORD_RECOVERY') { home.recovery = true; home.msg = ''; }
+  if ((s && s.user.id) !== was) home.meets = null;
+  // fuori dal callback: Supabase sconsiglia chiamate al database qui dentro
+  setTimeout(() => { if (meet && isOwner() && !ownerPin) loadPin(); render(); checkVotes(); }, 0);
+});
+(async () => { const { data } = await sb.auth.getSession(); session = data.session; onRoute(); })();
