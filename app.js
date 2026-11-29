@@ -947,7 +947,8 @@ const kg1 = w => Number(w).toLocaleString('it-IT', { minimumFractionDigits: 1, m
 // chi non ha ancora un'alzata valida va in fondo, con il peso chiamato
 function liveRank(k) {
   const L = S.cur.lift;
-  const called = l => { const a = l[L] || [], n = a.findIndex(x => x.r == null); return n >= 0 ? a[n].w : null; };
+  // peso che chiamerà: solo se confermato dal cartellino; quello proposto in automatico non si mostra (dopo una nulla è comunque uguale all'ultimo)
+  const called = l => { const a = l[L] || [], n = a.findIndex(x => x.r == null); if (n < 0) return null; if (a[n].w != null && !a[n].auto) return a[n].w; return n > 0 ? a[n - 1].w : null; };
   // entrano chi ha già un risultato e chi è nel flight in pedana (con il peso che chiamerà); gli altri flight compaiono quando hanno alzato
   return S.lifters.filter(l => l.wc !== 'FC' && !l.absent && catKey(l) === k && ((l.flight || '1-1') === S.cur.flight || subtotal(l) > 0 || bombed(l))).map(l => ({ l, sub: bombed(l) ? 0 : subtotal(l), out: bombed(l), call: called(l) }))
     .sort((a, b) => (a.out - b.out) || b.sub - a.sub || (b.sub ? 0 : (b.call ?? 0) - (a.call ?? 0)) || (a.l.bw ?? 999) - (b.l.bw ?? 999) || (tDone(a.l) - tDone(b.l) || 0) || (a.l.lot ?? 999) - (b.l.lot ?? 999));
@@ -995,7 +996,7 @@ function vOvClass0() {
     const pos = r.out ? '' : all.indexOf(r) + 1;
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}<i class="${dir === '▲' ? 'up' : dir === '▼' ? 'dn' : 'eq'}">${dir}</i></span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
-    const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
+    const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null && !(a.auto && a.r == null)).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
     const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1300 - age}ms, ${4800 - age}ms"></i>`).join('')}</span>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
