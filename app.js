@@ -968,7 +968,9 @@ function ovLights() {
 }
 // overlay top 10, sequenza dopo la decisione: la riga si allunga a destra, compaiono le tre luci,
 // spariscono, la riga rientra e solo dopo (OVK_HOLD) la classifica si aggiorna e l'atleta scorre al nuovo posto
-const OVK_HOLD = 7000;
+const OVK_HOLD = 7300, OVK_NEXT = 10400;
+// l'overlay tiene in evidenza l'atleta appena giudicato finché non ha finito di spostarsi, poi passa al successivo
+const ovkKeep = () => !!(S.show && Date.now() - S.show.t < OVK_NEXT && findL(S.show.id));
 const ovkHold = () => showOn() && Date.now() - S.show.t < OVK_HOLD;
 function vOvClass() {
   let undo = null;
@@ -976,13 +978,13 @@ function vOvClass() {
   try { return vOvClass0(); } finally { if (undo) undo[0].r = undo[1]; }
 }
 function vOvClass0() {
-  const s = subject(); if (!s || s.l.wc === 'FC') return backLink();
+  const s = ovkKeep() ? { l: findL(S.show.id), n: S.show.n, w: S.show.w, L: S.show.L } : subject(); if (!s || s.l.wc === 'FC') return backLink();
   const k = catKey(s.l), L = s.L, all = liveRank(k);
   let rows = all.slice(0, 10);
   if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
   // come nelle grafiche IPF: nella riga dell'atleta in pedana la posizione indica dove arriverebbe se il tentativo fosse valido
   let projPos = null, dir = '–';
-  if (!showOn() && s.w != null && !bombed(s.l)) {
+  if (!ovkKeep() && s.w != null && !bombed(s.l)) {
     const p = subtotal(s.l) - best(s.l, L) + Math.max(best(s.l, L), +s.w);
     const ov = r => r.sub || r.call || 0; // chi non ha ancora alzato conta con il peso che chiamerà, come nella classifica provvisoria
     projPos = 1 + all.filter(r => r.l.id !== s.l.id && !r.out && (ov(r) > p || (ov(r) === p && (r.l.bw ?? 999) < (s.l.bw ?? 999)))).length;
@@ -996,7 +998,9 @@ function vOvClass0() {
     const pos = r.out ? '' : all.indexOf(r) + 1;
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}<i class="${dir === '▲' ? 'up' : dir === '▼' ? 'dn' : 'eq'}">${dir}</i></span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
-    const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null && !(a.auto && a.r == null)).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
+    // i chili sotto l'atleta: dopo le luci si chiudono, e durante lo spostamento non ci sono più
+    const judged = ovkKeep() && S.show.id === r.l.id, sAge = judged ? Date.now() - S.show.t : 0;
+    const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${6500 - sAge}ms` : ''}">${s.l[L].filter(a => a.w != null && !(a.auto && a.r == null)).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
     const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1300 - age}ms, ${4800 - age}ms"></i>`).join('')}</span>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
@@ -1015,7 +1019,7 @@ function flipPlay(prev) {
   document.querySelectorAll('.ovk [data-id], .ft tr[data-id]').forEach(e => {
     const was = prev.get(e.dataset.id), top = e.getBoundingClientRect().top;
     if (e.tagName === 'TR') { if (was && Math.abs(was.top - top) > 1) e.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: 'none' }], { duration: 450, easing: ease }); return; }
-    if (!was) { e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); return; }
+    if (!was) { if (e.classList.contains('ovk-att')) e.animate([{ height: '0px', opacity: 0 }, { height: '40px', opacity: 1 }], { duration: 800, easing: ease }); else e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: ease }); return; }
     const d = was.top - top;
     if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 2600, easing: 'cubic-bezier(.4,0,.2,1)' });
     if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 2200, easing: ease }); }
@@ -1219,7 +1223,7 @@ setInterval(() => {
   const r = remMs();
   document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); }); const bd = brk().dur; document.querySelectorAll('[data-brk-bar]').forEach(e => { e.style.width = (bd ? Math.max(0, Math.min(100, br / bd * 100)) : 100).toFixed(1) + '%'; });
   const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
-  if (R.v === 'overlay-classifica') { const h = ovkHold(); if (h !== lastHold) { lastHold = h; render(); } }
+  if (R.v === 'overlay-classifica') { const h = ovkHold() + '|' + ovkKeep(); if (h !== lastHold) { lastHold = h; render(); } }
   document.querySelectorAll('[data-decl]').forEach(e => { const r = Math.max(0, +e.dataset.decl - Date.now()); e.textContent = clk(r); e.classList.toggle('low', r <= 15000); });
   document.querySelectorAll('[data-declbar]').forEach(e => { const f = Math.max(0, +e.dataset.declbar - Date.now()) / DECL_MS; e.style.width = (f * 100).toFixed(1) + '%'; e.style.background = declCol(f); });
   if (tipFor && !tipFor.isConnected) tipHide();
