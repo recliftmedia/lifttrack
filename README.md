@@ -12,7 +12,8 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 | Tabellone | `/g/<gara>/tabellone` | pubblico, commentatori |
 | Overlay OBS (trasparente) | `/g/<gara>/overlay` | OBS → Sorgente browser 1920×1080 |
 | Overlay su verde | `/g/<gara>/overlay-verde` | OBS con chroma key |
-| Overlay top 10 | `/g/<gara>/overlay-classifica` | OBS: classifica provvisoria della categoria in pedana |
+| Overlay top 10 | `/g/<gara>/overlay-classifica` | OBS: classifica live della categoria in pedana, con proiezione del tentativo |
+| Overlay timer | `/g/<gara>/overlay-timer` | OBS: conto alla rovescia della pausa e prossimo evento (vuoto fuori dalle pause) |
 | Giudici | `/g/<gara>/giudice/1`, `/2`, `/3` | telefoni dei giudici, con PIN |
 | Risultati live | `/g/<gara>/risultati` | pubblico, atleti (dalla cache, senza tempo reale) |
 

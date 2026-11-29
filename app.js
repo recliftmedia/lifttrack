@@ -93,7 +93,7 @@ const DEF_PTS = [12, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'risultati', 'giudice'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'risultati', 'giudice'];
 const REGIA = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
@@ -329,11 +329,11 @@ const ACT = {
   unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
   cadj: v => { if (!isOwner()) return; const r = Math.max(0, remMs() + (+v) * 1000); S.clock = S.clock.run ? { run: true, end: Date.now() + r, rem: 0 } : { run: false, end: 0, rem: r }; save(); },
   clkedit: () => { clkEdit = true; render(); const i = $('#clk-in'); if (i) { i.focus(); i.select(); } },
-  bstart: () => mutate(() => { const b = brk(); S.brk = Object.assign(b, { on: true, run: true, end: Date.now() + (b.rem || 600000) }); }),
+  bstart: () => mutate(() => { const b = brk(); const r = b.rem || 600000; S.brk = Object.assign(b, { on: true, run: true, end: Date.now() + r, dur: r }); }),
   btoggle: () => mutate(() => { const b = brk(); S.brk = b.run ? Object.assign(b, { run: false, rem: brkMs(), end: 0 }) : Object.assign(b, { run: true, end: Date.now() + brkMs() }); }),
   bend: () => mutate(() => { S.brk = Object.assign(brk(), { on: false, run: false, end: 0 }); }),
-  bpreset: v => mutate(() => { const b = brk(), r = +v * 60000; S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }),
-  badj: v => mutate(() => { const b = brk(), r = Math.max(0, brkMs() + (+v) * 60000); S.brk = b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }),
+  bpreset: v => mutate(() => { const b = brk(), r = +v * 60000; S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r, dur: r }) : Object.assign(b, { rem: r, dur: r }); }),
+  badj: v => mutate(() => { const b = brk(), r = Math.max(0, brkMs() + (+v) * 60000); S.brk = b.run ? Object.assign(b, { end: Date.now() + r, dur: Math.max(b.dur || 0, r) }) : Object.assign(b, { rem: r, dur: Math.max(b.dur || 0, r) }); }),
   tpreset: () => mutate(() => { S.meet.teamPts = DEF_PTS.slice(); }),
   pweye: (v, b) => { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Nascondi password' : 'Mostra password'); b.innerHTML = show ? EYE_OFF : EYE; i.focus(); },
   pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
@@ -512,7 +512,7 @@ const IC = {
 };
 function vSchermi() {
   const G = [
-    ['Diretta e OBS', [['overlay', 'Overlay atleta', 'Fascia in basso su sfondo trasparente · Sorgente browser 1920 × 1080', IC.cast], ['overlay-classifica', 'Overlay top 10', 'Classifica provvisoria della categoria in pedana', IC.list], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde, per la cattura finestra con chroma key', IC.key]]],
+    ['Diretta e OBS', [['overlay', 'Overlay atleta', 'Fascia in basso su sfondo trasparente · Sorgente browser 1920 × 1080', IC.cast], ['overlay-classifica', 'Overlay top 10', 'Classifica live della categoria in pedana, con la proiezione dell’atleta sul bilanciere', IC.list], ['overlay-timer', 'Overlay timer', 'Conto alla rovescia della pausa e cosa viene dopo; visibile solo durante la pausa', IC.cast], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde, per la cattura finestra con chroma key', IC.key]]],
     ['Sala', [['tabellone', 'Tabellone', 'Pubblico, speaker e commentatori: atleta, peso, dischi, luci, orologio e pause', IC.screen]]],
     ['Giudici', [['giudice/1', 'Giudice 1', 'Laterale sinistro · dal telefono, con PIN', IC.phone], ['giudice/2', 'Giudice 2', 'Centrale · dal telefono, con PIN', IC.phone], ['giudice/3', 'Giudice 3', 'Laterale destro · dal telefono, con PIN', IC.phone]]],
     ['Pubblico', [['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, anche da telefono', IC.globe]]],
@@ -553,12 +553,44 @@ function vOverlay() {
 const catKey = l => [l.sex, l.eq, l.div, l.wc].join('|');
 const subtotal = l => evs().reduce((s, L) => s + best(l, L), 0);
 const bombed = l => evs().some(L => l[L].every(a => a.r === false));
+const kg1 = w => Number(w).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+// classifica live della categoria: totale parziale (somma delle migliori alzate fatte);
+// chi non ha ancora un'alzata valida va in fondo, con il peso chiamato
+function liveRank(k) {
+  const L = S.cur.lift;
+  const called = l => { const a = l[L] || [], n = a.findIndex(x => x.r == null); return n >= 0 ? a[n].w : null; };
+  return S.lifters.filter(l => !unranked(l) && catKey(l) === k).map(l => ({ l, sub: bombed(l) ? 0 : subtotal(l), out: bombed(l), call: called(l) }))
+    .sort((a, b) => (a.out - b.out) || b.sub - a.sub || (b.sub ? 0 : (b.call ?? 0) - (a.call ?? 0)) || (a.l.bw ?? 999) - (b.l.bw ?? 999) || (a.l.lot ?? 999) - (b.l.lot ?? 999));
+}
 function vOvClass() {
   const s = subject(); if (!s || unranked(s.l)) return backLink();
-  const k = catKey(s.l);
-  const ls = S.lifters.filter(l => catKey(l) === k).sort((a, b) => (bombed(a) - bombed(b)) || subtotal(b) - subtotal(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999)).slice(0, 10);
-  const ev = evs();
-  return `${backLink()}<div class="ovc"><div class="ovc-h"><b>${esc(sexW(s.l.sex))} ${esc(wclass(s.l))} kg</b><span>${esc(s.l.div)}${s.l.eq === 'E' ? ' · Equipped' : ''} · Top 10</span></div><table><thead><tr><th>#</th><th>Atleta</th>${ev.map(L => `<th>${({ S: 'SQ', B: 'PA', D: 'ST' })[L]}</th>`).join('')}<th>Tot.</th></tr></thead><tbody>${ls.map((l, i) => `<tr class="${l.id === s.l.id ? 'me' : ''}"><td>${bombed(l) ? '—' : i + 1}</td><td>${esc(l.name)}</td>${ev.map(L => `<td>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</td>`).join('')}<td><b>${bombed(l) ? '—' : subtotal(l) ? esc(fmt(subtotal(l))) : '—'}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const k = catKey(s.l), L = s.L, all = liveRank(k);
+  let rows = all.slice(0, 10);
+  if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
+  // proiezione: dove arriverebbe l'atleta in pedana se il tentativo fosse valido
+  let proj = '';
+  if (!showOn() && s.w != null && !bombed(s.l)) {
+    const p = subtotal(s.l) - best(s.l, L) + Math.max(best(s.l, L), +s.w);
+    const pos = 1 + all.filter(r => r.l.id !== s.l.id && !r.out && (r.sub > p || (r.sub === p && (r.l.bw ?? 999) < (s.l.bw ?? 999)))).length;
+    const now = all.findIndex(r => r.l.id === s.l.id) + 1;
+    proj = `<div class="ovk-proj"><span>Se valida</span><b>${pos}°</b>${pos < now ? '<i>▲</i>' : ''}<em>${kg1(p)}</em></div>`;
+  }
+  const head = `<div class="ovk-h"><span class="ovk-tag">${s.l.eq === 'E' ? 'EQ' : 'CL'}</span><b>${esc(wclass(s.l))} kg</b><span>${esc(sexW(s.l.sex))} · ${esc(s.l.div)}</span></div>`;
+  const body = rows.map((r, i) => {
+    const pos = r.out ? '—' : r.sub ? all.indexOf(r) + 1 : '';
+    const me = r.l.id === s.l.id;
+    const val = r.out ? '<span class="ovk-v out">0,0</span>' : r.sub ? `<span class="ovk-v">${kg1(r.sub)}</span>` : r.call != null ? `<span class="ovk-v call" title="Peso chiamato">${kg1(r.call)}</span>` : '<span class="ovk-v call">—</span>';
+    const strip = me ? `<div class="ovk-att">${s.l[L].map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : n === s.n && !showOn() ? 'cur' : ''}">${a.w == null ? '' : esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}${proj}</div>` : '';
+    return `<li class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}"><span class="ovk-p">${pos}</span><span class="ovk-n">${esc(r.l.name)}</span>${val}</li>${strip}`;
+  }).join('');
+  return `${backLink()}<div class="ovk">${head}<ol>${body}</ol></div>`;
+}
+// overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
+function vOvTimer() {
+  const b = brk(); if (!b.on) return '';
+  const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock();
+  const pct = b.dur ? Math.max(0, Math.min(100, brkMs() / b.dur * 100)) : 100;
+  return `<div class="ovt"><b data-brk-clock>${clkL(brkMs())}</b><i class="ovt-bar"><i data-brk-bar style="width:${pct.toFixed(1)}%"></i></i><span>${nb ? `A seguire: ${esc(LN[nb[0]])}${flights().length > 1 ? ' · Flight ' + esc(nb[1]) : ''}` : esc(b.label)}</span></div>`;
 }
 function vJudge(seat) {
   const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
@@ -598,7 +630,7 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   $('#app').innerHTML = html;
@@ -673,7 +705,7 @@ document.addEventListener('focusout', e => { if (e.target.id === 'clk-in') setTi
 let mvT; addEventListener('mousemove', () => { document.documentElement.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.documentElement.classList.remove('mv'), 2500); });
 setInterval(() => {
   const r = remMs();
-  document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); });
+  document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); }); const bd = brk().dur; document.querySelectorAll('[data-brk-bar]').forEach(e => { e.style.width = (bd ? Math.max(0, Math.min(100, br / bd * 100)) : 100).toFixed(1) + '%'; });
   const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
 }, 250);
 
