@@ -753,6 +753,86 @@ button:not(:disabled):active{transform:scale(.97)}
 .modal-c.sm{width:min(380px,100%)}
 .modal-f{display:flex;justify-content:flex-end;margin-top:16px}
 .modal-f .ap-btn{min-width:84px}
+
+/* menu sempre in alto */
+header.top{position:sticky;top:0;z-index:45}
+.r-gara .side{top:58px}
+/* giudici */
+.jd header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.jd-out{margin-left:auto;min-height:30px;padding:0 12px;font-size:13px}
+.jd-busy{display:grid;gap:10px;padding:18px;border-radius:14px;background:#2a1d1d;border:1px solid #7a2d2d;text-align:left}
+.jd-busy b{font-size:20px}.jd-busy p{margin:0;color:#d9d6d0}
+.jst{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--soft);color:var(--mute);vertical-align:middle}
+.jst.on{background:color-mix(in srgb,#2e9b4f 18%,transparent);color:#1f7a3a}
+.ap-btn.red{color:#d7262b}
+/* speaker */
+.r-speaker{background:#0d0e10;color:#f4f3ef}
+.spk{min-height:100vh;display:flex;flex-direction:column;gap:3vh;padding:4vh 5vw;font-family:var(--f);position:relative}
+.spk-h{display:flex;justify-content:space-between;font-size:clamp(16px,1.8vw,30px);color:#a9acb1;font-weight:600}
+.spk-k{font-size:clamp(14px,1.5vw,26px);text-transform:uppercase;letter-spacing:.08em;color:#f2c230;font-weight:700}
+.spk-now{display:grid;gap:1.2vh}
+.spk-nm{font-size:clamp(44px,7vw,140px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.spk-w{display:flex;align-items:baseline;gap:1vw;flex-wrap:wrap}
+.spk-w b{font-size:clamp(60px,10vw,200px);line-height:.9;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.spk-w small{font-size:clamp(22px,3vw,56px);color:#a9acb1;font-weight:700}
+.spk-w span{font-size:clamp(22px,3vw,56px);color:#f2c230;font-weight:700;margin-left:2vw}
+.spk-meta{font-size:clamp(16px,1.9vw,34px);color:#c9cbcf}
+.spk-clk{display:flex;align-items:baseline;gap:1.5vw;color:#a9acb1}
+.spk-clk span{font-size:clamp(40px,5vw,96px);font-weight:800;font-variant-numeric:tabular-nums;color:#f4f3ef}
+.spk-clk.run span{color:#f2c230}
+.spk-clk small{font-size:clamp(14px,1.5vw,26px)}
+.spk-next{display:grid;gap:1.4vh;margin-top:auto;border-top:1px solid #2c2f33;padding-top:3vh}
+.spk-row{display:grid;grid-template-columns:minmax(170px,14vw) minmax(0,1fr) auto auto;gap:2vw;align-items:baseline}
+.spk-row b{font-size:clamp(26px,3.6vw,72px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spk-row em{font-style:normal;font-size:clamp(26px,3.6vw,72px);font-weight:800;font-variant-numeric:tabular-nums}
+.spk-row small{font-size:clamp(14px,1.6vw,28px);color:#a9acb1;min-width:8vw}
+.spk-row:nth-child(2) b,.spk-row:nth-child(2) em{color:#a9acb1}
+.spk-brk{display:grid;gap:2vh;place-items:center;margin:auto;text-align:center}
+.spk-brk span{font-size:clamp(24px,3vw,56px);color:#f2c230;font-weight:700}
+.spk-brk b{font-size:clamp(70px,12vw,240px);font-weight:800;font-variant-numeric:tabular-nums}
+.spk-brk small{font-size:clamp(18px,2vw,36px);color:#a9acb1}
+.spk-lights{position:absolute;right:5vw;top:14vh}
+.spk .banner{position:absolute;left:0;right:0;top:0;border-radius:0}
+/* controlli */
+.ctl-t td input:not([type=checkbox]){width:100%}
+.ctl-t small.tries{display:block;font-size:11px;color:var(--mute);font-weight:400}
+.sh-head .note{margin:0}
+/* stampe */
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.pbar .seg button{white-space:nowrap}
+.sess-t{width:auto;min-width:720px}.sess-t input{min-height:30px}
+.pdoc{background:#fff;color:#000;border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.psec{padding-bottom:24px}
+.psec + .psec{border-top:2px dashed #ccc;padding-top:24px}
+.ph h1{font-size:15px;margin:0;color:#444;font-weight:600}
+.ph h2{font-size:24px;margin:2px 0 4px}
+.ph p{margin:0 0 14px;color:#333;font-size:13px}
+.psec h3{font-size:19px;margin:18px 0 6px}.psec h3 small{font-size:12px;color:#666;font-weight:500}
+.pt{width:100%;border-collapse:collapse;font-size:12.5px;color:#000}
+.pt th,.pt td{border:1px solid #333;padding:5px 7px;text-align:left;background:#fff;color:#000}
+.pt th{font-weight:700;background:#f1f1f1}
+.pt .n{text-align:right}.pt .c{text-align:center}
+.pt.big{font-size:15px}.pt.big td{padding:7px 9px}
+.pt tr.tall td{height:34px}
+.jt{font-size:11px;table-layout:fixed}
+.jt .jh{text-align:center;font-size:12px;background:#fff}
+.jt td,.jt th{padding:3px 4px}
+.jt td.at3{padding:0;vertical-align:top}
+.jt .bx{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #333;height:16px}
+.jt .bx i{border-right:1px solid #333}.jt .bx i:last-child{border-right:0}
+.jt .w{height:26px;line-height:26px;padding:0 3px;font-size:11.5px}
+@page{size:A4;margin:12mm}
+@page jury{size:A4 landscape;margin:8mm}
+@media print{
+  header.top,.noprint,.tip,#toast{display:none!important}
+  body,.sheet{background:#fff!important}
+  main.wrap{padding:0!important;max-width:none!important}
+  .pdoc{border:0;box-shadow:none;padding:0;border-radius:0}
+  .psec{break-after:page;padding:0}
+  .psec + .psec{border:0;padding-top:0}
+  .psec.jury{page:jury}
+  .pt tr{break-inside:avoid}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
