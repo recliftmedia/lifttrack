@@ -970,11 +970,11 @@ function vOvClass() {
     // posizione provvisoria per tutti: chi non ha ancora un risultato è messo in base al peso che chiamerà
     const pos = r.out ? '' : all.indexOf(r) + 1;
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}${up ? '<i>▲</i>' : ''}</span>` : `<span class="ovk-p">${pos}</span>`;
-    const val = r.out ? '0,0' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
+    const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
-    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v">${val}</span></li>${strip}`;
+    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span></li>${strip}`;
   }).join('');
-  return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria · ${LN[L]}</div><ol>${body}</ol></div>`;
+  return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>`;
 }
 // animazioni dell'overlay top 10: chi sale o scende scorre al nuovo posto, chi entra arriva da sinistra, i chili cambiati lampeggiano
 function flipCapture() {

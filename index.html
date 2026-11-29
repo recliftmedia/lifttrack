@@ -842,8 +842,9 @@ th[data-sort]:hover{background:color-mix(in srgb,#0a84ff 8%,var(--head,#f4f3ef))
 .sbtn{display:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:16px;height:16px;min-height:0!important;padding:0!important;border:0!important;border-radius:4px;background:var(--head,#f4f3ef)!important;color:#0a84ff;font-size:10px;line-height:16px;box-shadow:none!important;cursor:pointer}
 th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .sbtn.on{background:#0a84ff!important;color:#fff}
-.ovk-sub{height:28px;line-height:28px;text-align:center;background:#1d1f22;color:#f2c230;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #2a2d31}
+.ovk-sub{height:28px;line-height:28px;text-align:center;background:#1d1f22;color:#f0473c;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #2a2d31}
 .ovk li.dim .ovk-p{color:#8d9096}
+.ovk-v.fc{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#f0473c!important}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
