@@ -848,8 +848,8 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 
 /* overlay top 10: luci accanto ai chili e pannello delle luci in basso a destra */
 .ovk li.haslt{overflow:visible}
-.ovk-lts{position:absolute;left:100%;top:-1px;height:calc(100% + 1px);display:flex;align-items:center;gap:9px;overflow:hidden;background:#f4f3ef;border-radius:0;box-sizing:border-box;animation:ovklts 7s both}
-@keyframes ovklts{0%{width:0;padding-left:0;opacity:0}3%{opacity:1}17%,76%{width:96px;padding-left:12px;opacity:1}91%{opacity:1}93%,100%{width:0;padding-left:0;opacity:0}}
+.ovk-lts{position:absolute;left:100%;top:-1px;height:calc(100% + 1px);display:flex;align-items:center;gap:9px;overflow:hidden;background:#f4f3ef;border-radius:0;box-sizing:border-box;animation:ovklts 5.4s both}
+@keyframes ovklts{0%{width:0;padding-left:0;opacity:0}3%{opacity:1}14.8%,70.4%{width:96px;padding-left:12px;opacity:1}83%{opacity:1}85.2%,100%{width:0;padding-left:0;opacity:0}}
 .ovk-lts i{flex:none;width:18px;height:18px;border-radius:50%;animation:ltin .8s cubic-bezier(.2,1.2,.4,1) both,ltout .6s ease-in forwards}
 @keyframes ltout{to{transform:scale(0);opacity:0}}
 .ovk-lts i.w{background:#fff;box-shadow:0 0 0 1.5px #111213 inset,0 0 8px rgba(255,255,255,.6)}
@@ -882,8 +882,11 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .ovl-why b{font-size:10.5px}
 .ovk-p.proj i.up{color:#2e9b4f}.ovk-p.proj i.dn{color:#d7262b}.ovk-p.proj i.eq{color:#8d9096;font-size:12px}
 .ovk-att{overflow:hidden}
-.ovk-att.closing{animation:attout .7s cubic-bezier(.4,0,.2,1) both}
+.ovk-att.closing{animation:attout .6s cubic-bezier(.4,0,.2,1) both}
 @keyframes attout{from{height:40px;opacity:1}to{height:0;opacity:0;border-top-width:0}}
+.ovk-att span.turn{animation:attturn .6s ease both}
+.ovk-att span.g.turn{--to:#2e9b4f}.ovk-att span.n.turn{--to:#d7262b}
+@keyframes attturn{from{background:#1f2a44}to{background:var(--to)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

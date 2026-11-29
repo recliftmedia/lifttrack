@@ -20,7 +20,7 @@ const GLC = {
   F: { C: { PL: [610.32796, 1045.59282, 0.03048], B: [142.40398, 442.52671, 0.04724] }, E: { PL: [758.63878, 949.31382, 0.02435], B: [221.82209, 357.00377, 0.02937] } },
 };
 // [kg, colore, altezza, spessore] per il disegno del bilanciere
-const PLATES = [[25, '#d7262b', 176, 22], [20, '#1f5fbf', 176, 20], [15, '#f2c230', 156, 18], [10, '#2e9b4f', 132, 16], [5, '#f3f3f0', 100, 14], [2.5, '#2a2a2a', 82, 12], [1.25, '#c9ccd0', 66, 10], [0.5, '#c9ccd0', 52, 8], [0.25, '#c9ccd0', 46, 7]];
+const PLATES = [[25, '#d7262b', 176, 22], [20, '#1f5fbf', 176, 18], [15, '#f2c230', 156, 17], [10, '#2e9b4f', 127, 17], [5, '#f3f3f0', 89, 18], [2.5, '#2a2a2a', 74, 13.5], [1.25, '#c9ccd0', 63, 11], [0.5, '#c9ccd0', 52, 7], [0.25, '#c9ccd0', 44, 6]]; // altezza in scala sul diametro (450 mm = 176), spessore in scala
 const LOGO = '<img src="/recmeet-logo.png" alt="RecMeet" width="113" height="24">';
 
 const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
@@ -496,20 +496,35 @@ function platesSVG(w) {
   draw(1); draw(-1);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Carico: ${esc(fmt(w))} kg"><rect x="10" y="${cy - 5}" width="${W - 20}" height="10" rx="5" fill="#9a9da2"/><rect x="${half - inner + 8}" y="${cy - 6}" width="${(inner - 8) * 2}" height="12" rx="3" fill="#7a7d82"/>${g}</svg>`;
 }
-const PSIDE = { 25: ['#e5332a', '#111', 46, 160], 20: ['#1534b8', '#fff', 46, 160], 15: ['#f2c230', '#111', 42, 160], 10: ['#2e9b4f', '#fff', 38, 132], 5: ['#f4f4f1', '#111', 32, 104], 2.5: ['#141414', '#fff', 30, 86], 1.25: ['#b9bcc1', '#111', 28, 72], 0.5: ['#b9bcc1', '#111', 22, 58], 0.25: ['#b9bcc1', '#111', 20, 52] };
+// dischi IPF in acciaio calibrato: diametro e spessore in mm (diametri standard IPF; spessori dei dischi Eleiko IPF)
+const PDIM = { 25: [450, 24], 20: [450, 20], 15: [400, 19], 10: [325, 19], 5: [228, 20], 2.5: [190, 15], 1.25: [160, 12], 0.5: [134, 8], 0.25: [112, 7] };
+const PCOL = { 25: ['#e5332a', '#fff'], 20: ['#1534b8', '#fff'], 15: ['#f2c230', '#111'], 10: ['#2e9b4f', '#fff'], 5: ['#f4f4f1', '#111'], 2.5: ['#141414', '#fff'], 1.25: ['#b9bcc1', '#111'], 0.5: ['#b9bcc1', '#111'], 0.25: ['#b9bcc1', '#111'] };
+// bilanciere visto di lato, in scala: diametri reali (25 kg = 450 mm, bilanciere 29 mm, manicotto 50 mm);
+// lo spessore dei dischi è ingrandito di TH volte, uguale per tutti, così i numeri si leggono
 function plateSide(w) {
   if (w == null || +w < 25) return '';
-  const ps = plan(w), H = 170, cy = H / 2; let x = 0, g = '';
-  g += `<rect x="0" y="${cy - 9}" width="34" height="18" rx="3" fill="#6f7277"/>`; x = 38;
+  const ps = plan(w), H = 170, cy = H / 2, k = (H - 6) / 450, TH = 4;
+  const r = (x, y, ww, hh, f, extra = '') => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ww.toFixed(1)}" height="${hh.toFixed(1)}" fill="${f}" ${extra}/>`;
+  let g = '', x = 0;
+  g += r(0, cy - 29 * k / 2, 36, 29 * k, '#8d9096');                                    // asta 29 mm
+  g += r(36, cy - 70 * k / 2, 10 * k * 1.6, 70 * k, '#6f7277', 'rx="1.5"');            // spalla del manicotto
+  x = 36 + 10 * k * 1.6;
+  const sleeveFrom = x;
+  let gp = '';
   for (const p of ps) {
-    const [bg, fg, pw, ph] = PSIDE[p], y = cy - ph / 2, ch = String(p).replace('.', '•').split('');
-    const fs = Math.min(pw * .62, (ph - 14) / ch.length * .95), lh = fs * .98, ty = cy - (ch.length - 1) * lh / 2;
-    g += `<rect x="${x}" y="${y}" width="${pw}" height="${ph}" rx="7" fill="${bg}" stroke="${p === 2.5 ? '#9a9da2' : 'rgba(255,255,255,.28)'}" stroke-width="1.5"/>`;
-    g += `<text x="${x + pw / 2}" text-anchor="middle" font-weight="800" font-size="${fs.toFixed(1)}" fill="${fg}" font-family="Inter,system-ui,sans-serif">${ch.map((c, i) => `<tspan x="${x + pw / 2}" y="${(ty + i * lh + fs * .36).toFixed(1)}">${c}</tspan>`).join('')}</text>`;
-    x += pw + 5;
+    const [d, t] = PDIM[p], [bg, fg] = PCOL[p], ph = d * k, pw = t * k * TH, y = cy - ph / 2, ch = String(p).replace('.', '•').split('');
+    const fs = Math.min(pw * .74, (ph - 10) / ch.length * .92), lh = fs * .96, ty = cy - (ch.length - 1) * lh / 2;
+    gp += r(x, y, pw, ph, bg, `rx="${Math.min(4, pw / 4).toFixed(1)}" stroke="${p === 2.5 ? '#8d9096' : 'rgba(255,255,255,.22)'}" stroke-width="1"`);
+    gp += `<text text-anchor="middle" font-weight="800" font-size="${fs.toFixed(1)}" fill="${fg}" font-family="Inter,system-ui,sans-serif">${ch.map((c, n) => `<tspan x="${(x + pw / 2).toFixed(1)}" y="${(ty + n * lh + fs * .36).toFixed(1)}">${c}</tspan>`).join('')}</text>`;
+    x += pw + 1.5;
   }
-  g += `<rect x="${x}" y="${cy - 22}" width="40" height="44" rx="7" fill="#5c5f64"/><rect x="${x + 40}" y="${cy - 13}" width="30" height="26" rx="5" fill="#5c5f64"/>`; x += 72;
-  return `<svg class="pside" viewBox="0 0 ${x} ${H}" height="${H}" role="img" aria-label="Dischi per lato: ${esc(ps.map(fmt).join(', ') || 'nessuno')}">${g}</svg>`;
+  // fermo IPF (circa 2,5 kg): diametro ~90 mm, lunghezza ~75 mm, poi la fine del manicotto
+  const cw = 75 * k * 1.6, sw = 60 * k * 1.6;
+  const collar = r(x, cy - 90 * k / 2, cw, 90 * k, '#5c5f64', 'rx="3"');
+  x += cw;
+  g += r(sleeveFrom, cy - 50 * k / 2, x + sw - sleeveFrom, 50 * k, '#a9acb1', 'rx="2"') + gp + collar;  // manicotto 50 mm sotto ai dischi
+  x += sw;
+  return `<svg class="pside" viewBox="0 0 ${x.toFixed(1)} ${H}" height="${H}" role="img" aria-label="Dischi per lato: ${esc(ps.map(fmt).join(', ') || 'nessuno')}">${g}</svg>`;
 }
 function loadText(w) { if (w == null) return 'Peso non dichiarato'; if (+w < 25) return 'Sotto il peso di bilanciere e fermi (25 kg)'; const p = plan(w), rest = Math.round((((+w) - 25) / 2 - p.reduce((a, b) => a + b, 0)) * 100) / 100; return `Per lato: ${p.length ? p.map(fmt).join(' · ') : 'nessun disco'} + fermo 2,5${rest ? ` (mancano ${fmt(rest)} kg per lato)` : ''}`; }
 function lightsHTML(L, cls = '', recv) { const ls = L || [null, null, null]; return `<div class="lights ${cls} ${L ? 'on' : ''}">${ls.map((x, i) => `<span class="lt ${x ? (x.v ? 'w' : 'r') : recv && recv[i] ? 'in' : ''}">${x && !x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>`; }
@@ -968,7 +983,8 @@ function ovLights() {
 }
 // overlay top 10, sequenza dopo la decisione: la riga si allunga a destra, compaiono le tre luci,
 // spariscono, la riga rientra e solo dopo (OVK_HOLD) la classifica si aggiorna e l'atleta scorre al nuovo posto
-const OVK_HOLD = 7300, OVK_NEXT = 10400;
+// tempi: riquadro aperto 0-0,8 s · luci 0,8-3,6 s · riquadro chiuso 3,8-4,6 s · chili chiusi 4,65-5,25 s · spostamento 5,4-7,4 s · atleta successivo 7,9 s
+const OVK_HOLD = 5400, OVK_NEXT = 7900;
 // l'overlay tiene in evidenza l'atleta appena giudicato finché non ha finito di spostarsi, poi passa al successivo
 const ovkKeep = () => !!(S.show && Date.now() - S.show.t < OVK_NEXT && findL(S.show.id));
 const ovkHold = () => showOn() && Date.now() - S.show.t < OVK_HOLD;
@@ -978,7 +994,7 @@ function vOvClass() {
   try { return vOvClass0(); } finally { if (undo) undo[0].r = undo[1]; }
 }
 function vOvClass0() {
-  const s = ovkKeep() ? { l: findL(S.show.id), n: S.show.n, w: S.show.w, L: S.show.L } : subject(); if (!s || s.l.wc === 'FC') return backLink();
+  const q0 = queue()[0], s = ovkKeep() ? { l: findL(S.show.id), n: S.show.n, w: S.show.w, L: S.show.L } : q0 ? Object.assign({}, q0, { L: S.cur.lift }) : null; if (!s || s.l.wc === 'FC') return backLink();
   const k = catKey(s.l), L = s.L, all = liveRank(k);
   let rows = all.slice(0, 10);
   if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
@@ -1000,8 +1016,8 @@ function vOvClass0() {
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     // i chili sotto l'atleta: dopo le luci si chiudono, e durante lo spostamento non ci sono più
     const judged = ovkKeep() && S.show.id === r.l.id, sAge = judged ? Date.now() - S.show.t : 0;
-    const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${6500 - sAge}ms` : ''}">${s.l[L].filter(a => a.w != null && !(a.auto && a.r == null)).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
-    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1300 - age}ms, ${4800 - age}ms"></i>`).join('')}</span>` : '';
+    const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${4650 - sAge}ms` : ''}">${s.l[L].map((a, n) => [a, n]).filter(([a]) => a.w != null && !(a.auto && a.r == null)).map(([a, n]) => { const now = judged && n === S.show.n && a.r == null; return `<span class="${now ? (S.show.good ? 'g turn' : 'n turn') : a.r === true ? 'g' : a.r === false ? 'n' : 'c'}" ${now ? `style="animation-delay:${800 - sAge}ms"` : ''}>${esc(kg1(a.w).replace(/,0$/, ''))}</span>`; }).join('')}</div>` : '';
+    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${800 - age}ms, ${3600 - age}ms"></i>`).join('')}</span>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
   return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
@@ -1021,8 +1037,8 @@ function flipPlay(prev) {
     if (e.tagName === 'TR') { if (was && Math.abs(was.top - top) > 1) e.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: 'none' }], { duration: 450, easing: ease }); return; }
     if (!was) { if (e.classList.contains('ovk-att')) e.animate([{ height: '0px', opacity: 0 }, { height: '40px', opacity: 1 }], { duration: 800, easing: ease }); else e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: ease }); return; }
     const d = was.top - top;
-    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 2600, easing: 'cubic-bezier(.4,0,.2,1)' });
-    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 2200, easing: ease }); }
+    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 2000, easing: 'cubic-bezier(.4,0,.2,1)' });
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 1600, easing: ease }); }
   });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
