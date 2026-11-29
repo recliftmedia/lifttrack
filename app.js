@@ -584,7 +584,7 @@ function vGara() {
   let body;
   if (c) {
     const a = c.l[L], k = key(c.l, L, c.n), recv = [1, 2, 3].map(i => !!(V[i] && V[i].k === k));
-    body = `<div class="st-grid"><div class="st-who"><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(catS(c.l))}${ageOf(c.l) !== '' ? ' · ' + ageOf(c.l) + ' anni' : ''} · Cartellino ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}${awardsOf(c.l).length > 1 ? '<br>Premiazioni: ' + esc(awardsOf(c.l).map(a => awardLabel(a, c.l)).join(' · ')) : ''}</div><div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div></div>
+    body = `<div class="st-grid"><div class="st-who"><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(catS(c.l))} · Cartellino ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}${awardsOf(c.l).length > 1 ? '<br>Premiazioni: ' + esc(awardsOf(c.l).map(a => awardLabel(a, c.l)).join(' · ')) : ''}</div><div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div></div>
     <div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${LN[L]} ${c.n + 1}${c.auto ? ' · da confermare' : ''}</span></div>
     <div class="barfig" title="${esc(loadText(c.w))}">${plateSide(c.w) || `<p class="load">${esc(loadText(c.w))}</p>`}</div>
     <div class="st-clk">${clockCtl()}<button class="clk-reset" data-act="creset" title="Riporta il timer a 1:00 e lo ferma">↺ 1:00</button></div>
