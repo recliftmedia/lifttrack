@@ -983,8 +983,10 @@ function ovLights() {
 }
 // overlay top 10, sequenza dopo la decisione: la riga si allunga a destra, compaiono le tre luci,
 // spariscono, la riga rientra e solo dopo (OVK_HOLD) la classifica si aggiorna e l'atleta scorre al nuovo posto
-// tempi: riquadro aperto 0-0,8 s · luci 0,8-3,6 s · riquadro chiuso 3,8-4,6 s · chili chiusi 4,65-5,25 s · spostamento 5,4-7,4 s · atleta successivo 7,9 s
-const OVK_HOLD = 5400, OVK_NEXT = 7900;
+// tempi tutti uguali: ogni passaggio dura OVK_U (1 s), le luci restano accese 2 passaggi
+// 0-1 riquadro si apre · 1-2 luci e colore della prova · 2-4 luci accese · 4-5 luci si spengono · 5-6 riquadro si chiude
+// 6-7 chili si chiudono · 7-8 spostamenti in classifica · 8-9 atleta successivo e i suoi chili
+const OVK_U = 1000, OVK_HOLD = 7 * OVK_U, OVK_NEXT = 8 * OVK_U;
 // l'overlay tiene in evidenza l'atleta appena giudicato finché non ha finito di spostarsi, poi passa al successivo
 const ovkKeep = () => !!(S.show && Date.now() - S.show.t < OVK_NEXT && findL(S.show.id));
 const ovkHold = () => showOn() && Date.now() - S.show.t < OVK_HOLD;
@@ -1016,8 +1018,8 @@ function vOvClass0() {
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     // i chili sotto l'atleta: dopo le luci si chiudono, e durante lo spostamento non ci sono più
     const judged = ovkKeep() && S.show.id === r.l.id, sAge = judged ? Date.now() - S.show.t : 0;
-    const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${4650 - sAge}ms` : ''}">${s.l[L].map((a, n) => [a, n]).filter(([a]) => a.w != null && !(a.auto && a.r == null)).map(([a, n]) => { const now = judged && n === S.show.n && a.r == null; return `<span class="${now ? (S.show.good ? 'g turn' : 'n turn') : a.r === true ? 'g' : a.r === false ? 'n' : 'c'}" ${now ? `style="animation-delay:${800 - sAge}ms"` : ''}>${esc(kg1(a.w).replace(/,0$/, ''))}</span>`; }).join('')}</div>` : '';
-    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${800 - age}ms, ${3600 - age}ms"></i>`).join('')}</span>` : '';
+    const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${6 * OVK_U - sAge}ms` : ''}">${s.l[L].map((a, n) => [a, n]).filter(([a]) => a.w != null && !(a.auto && a.r == null)).map(([a, n]) => { const now = judged && n === S.show.n && a.r == null; return `<span class="${now ? (S.show.good ? 'g turn' : 'n turn') : a.r === true ? 'g' : a.r === false ? 'n' : 'c'}" ${now ? `style="animation-delay:${OVK_U - sAge}ms"` : ''}>${esc(kg1(a.w).replace(/,0$/, ''))}</span>`; }).join('')}</div>` : '';
+    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${OVK_U - age}ms, ${4 * OVK_U - age}ms"></i>`).join('')}</span>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
   return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
@@ -1035,10 +1037,10 @@ function flipPlay(prev) {
   document.querySelectorAll('.ovk [data-id], .ft tr[data-id]').forEach(e => {
     const was = prev.get(e.dataset.id), top = e.getBoundingClientRect().top;
     if (e.tagName === 'TR') { if (was && Math.abs(was.top - top) > 1) e.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: 'none' }], { duration: 450, easing: ease }); return; }
-    if (!was) { if (e.classList.contains('ovk-att')) e.animate([{ height: '0px', opacity: 0 }, { height: '40px', opacity: 1 }], { duration: 800, easing: ease }); else e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: ease }); return; }
+    if (!was) { if (e.classList.contains('ovk-att')) e.animate([{ height: '0px', opacity: 0 }, { height: '40px', opacity: 1 }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' }); else e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' }); return; }
     const d = was.top - top;
-    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 2000, easing: 'cubic-bezier(.4,0,.2,1)' });
-    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 1600, easing: ease }); }
+    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' });
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: OVK_U, easing: ease }); }
   });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
