@@ -186,6 +186,18 @@ body.r-overlay .back{opacity:0;pointer-events:none}
 html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.btns{margin-left:0}.kg{text-align:left}.ltb-nm{font-size:26px}.ltb-kg b{font-size:38px}.ltb-r{display:none}}
 
+
+/* tabella atleti: nome fisso a sinistra, Elimina fisso a destra */
+.at{border-collapse:separate;border-spacing:0}
+.at th,.at td{background:var(--card)}
+.at .sl{position:sticky;left:0;z-index:2;box-shadow:inset -1px 0 0 var(--line)}
+.at .sr{position:sticky;right:0;z-index:2;box-shadow:inset 1px 0 0 var(--line);padding-inline:8px}
+.at thead .sl,.at thead .sr{z-index:3}
+.at td.sl input{min-width:190px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.help{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--soft);border:1px solid var(--line);color:var(--ink);font:700 12px Barlow,sans-serif;cursor:help;position:relative;vertical-align:middle;margin-left:4px}
+.help:hover::after,.help:focus::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:-10px;width:280px;padding:10px 12px;border-radius:8px;background:#111213;color:#f4f3ef;font:500 14px/1.45 Barlow,sans-serif;white-space:normal;text-align:left;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.at thead .help{position:relative}
 /* sito */
 .home{max-width:560px;margin:0 auto;padding:clamp(28px,6vh,72px) 16px 60px;display:grid;gap:18px}
 .home h1{font-size:clamp(40px,7vw,64px)}
