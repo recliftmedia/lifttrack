@@ -847,11 +847,10 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .ovk-v.fc{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#f0473c!important}
 
 /* overlay top 10: luci accanto ai chili e pannello delle luci in basso a destra */
-.ovk li.haslt{grid-template-columns:30px minmax(0,1fr) auto auto;animation:ovkx 5.2s both}
-@keyframes ovkx{0%{width:calc(100% + 64px)}14%,72%{width:calc(100% + 150px)}86%,100%{width:calc(100% + 64px)}}
-.ovk-lts{display:flex;gap:8px;margin-left:12px;overflow:hidden;animation:ovklts 5.2s both}
-@keyframes ovklts{0%{max-width:0;margin-left:0}14%,72%{max-width:80px;margin-left:12px}86%,100%{max-width:0;margin-left:0}}
-.ovk-lts i{flex:none;width:16px;height:16px;border-radius:50%;animation:ltin .6s cubic-bezier(.2,1.3,.4,1) both,ltout .5s ease-in forwards}
+.ovk li.haslt{overflow:visible}
+.ovk-lts{position:absolute;left:100%;top:0;height:100%;display:flex;align-items:center;gap:9px;overflow:hidden;background:#f4f3ef;border-radius:0 3px 3px 0;box-sizing:border-box;animation:ovklts 6.4s both}
+@keyframes ovklts{0%{width:0;padding-left:0;opacity:0}3%{opacity:1}14%,78%{width:96px;padding-left:12px;opacity:1}92%{opacity:1}94%,100%{width:0;padding-left:0;opacity:0}}
+.ovk-lts i{flex:none;width:18px;height:18px;border-radius:50%;animation:ltin .6s cubic-bezier(.2,1.3,.4,1) both,ltout .5s ease-in forwards}
 @keyframes ltout{to{transform:scale(0);opacity:0}}
 .ovk-lts i.w{background:#fff;box-shadow:0 0 0 1.5px #111213 inset,0 0 8px rgba(255,255,255,.6)}
 .ovk li.me .ovk-lts i.w{background:#fff;box-shadow:0 0 0 2.5px #6f7277,0 2px 6px rgba(0,0,0,.25)}
