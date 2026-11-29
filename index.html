@@ -218,6 +218,121 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 .jpin{display:grid;gap:14px;max-width:360px}
 .jpin input{font:700 32px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:6px;text-align:center;background:#17191b;color:#f4f3ef;border-color:#3a3d41}
 .jpin button{background:#f4f3ef;color:#111;border:0;min-height:56px;font-size:18px}
+
+/* ===== stile foglio di calcolo: regia, home, risultati ===== */
+.sheet{--bg:light-dark(#fff,#121314);--card:light-dark(#fff,#121314);--grid:light-dark(#dcdcd6,#2b2e32);--head:light-dark(#f4f4f0,#1a1c1f);--sel:light-dark(#eaf1fc,#16233a);font-size:13px;line-height:1.4}
+.sheet button{min-height:28px;padding:0 10px;border-radius:4px;font-size:13px;font-weight:600}
+.sheet input,.sheet select,.sheet textarea{min-height:28px;padding:2px 8px;border-radius:3px;font-size:13px}
+.sheet textarea{min-height:90px;font-size:12px}
+.sheet label{font-size:12px;gap:3px}
+.sheet h3{font-size:17px;margin:0}
+.sheet .note{font-size:12px}
+.sheet kbd{font-size:10px;margin-left:5px}
+.sheet .top{min-height:40px;gap:12px;padding:0 16px}
+.sheet .brand{font-size:20px;gap:6px}.sheet .brand svg{width:22px;height:19px}
+.sheet .tabs a{padding:11px 10px;font-size:13px;border-bottom-width:2px}
+.sheet .stat,.sheet .user{font-size:12px}
+.sheet .user button{min-height:24px;padding:0 8px;font-size:12px}
+.sheet .wrap{max-width:none;padding:14px 16px 40px}
+/* niente riquadri: sezioni separate solo da una riga */
+.sheet .card{background:none;border:0;border-radius:0;padding:0;margin:0 0 22px}
+.sheet .card>h3,.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 8px;margin-bottom:0}
+.sh-head{margin-bottom:8px;flex-wrap:wrap}
+.sh-head .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cnt{font:600 13px Barlow,sans-serif;color:var(--mute);margin-left:6px}
+.sheet .row{margin-top:8px;gap:8px}
+.sheet .primary{background:var(--ink);color:var(--bg)}
+/* griglia tipo spreadsheet */
+.sheet table{border-collapse:collapse;font-size:13px}
+.sheet th,.sheet td{border:1px solid var(--grid);padding:0 7px;height:28px;vertical-align:middle}
+.sheet thead th{background:var(--head);color:var(--mute);font-size:11.5px;font-weight:600;white-space:nowrap;height:26px}
+.sheet td:has(>input),.sheet td:has(>select),.sheet td:has(>.att){padding:0}
+.sheet td>input,.sheet td>select{display:block;width:100%;height:27px;min-height:27px;border:0;border-radius:0;background:transparent;padding:0 7px}
+.sheet td>select{padding:0 4px;cursor:pointer}
+.sheet td>input.r{text-align:right;font-variant-numeric:tabular-nums}
+.sheet td>input:focus,.sheet td>select:focus{outline:2px solid var(--blue);outline-offset:-2px;background:var(--sel)}
+.sheet td>input:disabled{color:var(--mute)}
+.sheet td.ro{color:var(--mute)}
+.sheet tbody tr:hover td{background:color-mix(in srgb,var(--head) 70%,transparent)}
+.sheet .grid{width:100%;table-layout:fixed}
+/* tabella atleti */
+.sheet .at{min-width:1000px;border-collapse:separate;border-spacing:0;border-top:1px solid var(--grid);border-left:1px solid var(--grid)}
+.sheet .at th,.sheet .at td{border-width:0 1px 1px 0;background:var(--card)}
+.sheet .at thead th{background:var(--head)}
+.sheet .at .sl,.sheet .at .sr{box-shadow:none}
+.sheet .at .sl{border-right:2px solid var(--grid)}
+.sheet .at .sr{border-left:2px solid var(--grid);padding:0;text-align:center}
+.sheet .at td.sl>input{min-width:0;font-weight:600}
+.del{background:none;border:0;color:var(--bad);width:100%;height:27px;min-height:27px;border-radius:0}
+.del:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.del.arm{background:var(--bad);color:#fff}
+.sheet .help{width:15px;height:15px;font-size:10px;margin-left:3px}
+.imp{margin-top:18px;border-top:1px solid var(--grid);padding-top:10px}
+.imp summary{cursor:pointer;font-weight:600}
+/* gara */
+.sheet .gara{grid-template-columns:minmax(0,1fr) 260px;gap:16px;margin-bottom:18px}
+.sheet .stage{border-radius:4px;padding:14px 18px;gap:8px}
+.sheet .seg button{min-height:28px}
+.sheet .stage select{min-height:28px}
+.sheet .round{font-size:14px}
+.sheet .nm{font-size:32px}
+.sheet .meta{font-size:13px;margin-top:3px}
+.sheet .kg b{font-size:64px}.sheet .kg small{font-size:18px}.sheet .kg span{font-size:14px}
+.sheet .chips{gap:6px}.sheet .chip{min-width:56px;padding:2px 8px;font-size:16px;border-width:1px;border-radius:4px}
+.sheet .barfig svg{max-height:110px}
+.sheet .load{font-size:12px;margin:0}
+.sheet .ctl{gap:12px}
+.sheet .lights{gap:8px}.sheet .lt{width:26px;height:26px}.sheet .lt i{width:16px;height:5px;margin-left:-8px;bottom:-9px}
+.sheet .clock{font-size:34px;min-width:72px}
+.sheet .btns{gap:6px}
+.sheet .banner{font-size:16px;padding:5px 12px}
+.sheet .banner + .st-top{margin-top:22px}
+.sheet .done h2{font-size:28px}
+.sheet .next h3{padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.sheet .next li{grid-template-columns:22px minmax(0,1fr) auto;gap:6px;padding:4px 0;border-color:var(--grid)}
+.sheet .next li span:first-child{font-size:12px}
+.sheet .next li b{font-size:16px}
+.sheet .next li small{font-size:11px}
+.sheet .ft{width:100%}
+.sheet .ft td.nmc{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .grid td{overflow:hidden;text-overflow:ellipsis}
+.sheet .rt td.n{white-space:nowrap}
+@media(max-width:600px){.sheet .rt{table-layout:auto}.sheet .rt colgroup{display:none}}
+.sheet .att{display:flex;width:100%;border:0;border-radius:0;background:none}
+.sheet .att input{flex:1;width:auto;height:27px;min-height:27px;border:0;border-radius:0;background:transparent;text-align:right;padding:0 6px}
+.sheet .att input:focus{outline:2px solid var(--blue);outline-offset:-2px;background:var(--sel)}
+.sheet .att button{width:26px;min-height:27px;height:27px;padding:0;border:0;border-left:1px solid var(--grid);border-radius:0;background:var(--head)}
+.sheet .att.g{background:color-mix(in srgb,var(--good) 14%,transparent)}.sheet .att.g button{background:var(--good);color:#fff}
+.sheet .att.n{background:color-mix(in srgb,var(--bad) 13%,transparent)}.sheet .att.n button{background:var(--bad);color:#fff}
+.sheet .att.warn{box-shadow:inset 0 0 0 2px var(--yel)}
+.sheet tr.cur td{background:color-mix(in srgb,var(--yel) 20%,var(--card))}
+/* classifiche */
+.sheet .bls{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px;margin-bottom:8px}
+.sheet .bl h3{font-size:15px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.sheet .bl ol{padding-left:18px}.sheet .bl li{padding:3px 0;border-color:var(--grid)}
+.sheet .rt{width:100%}
+.sheet .rt .tries{font-size:11px;display:inline;margin-left:8px}
+.sheet .tot{font-size:15px}
+.sheet .pub-h{padding:18px 16px}.sheet .pub-h h1{font-size:32px}.sheet .live{font-size:15px;margin-top:6px}
+/* schermi e impostazioni */
+.sheet .pin{font-size:22px;letter-spacing:3px}
+.scr-t td>input{color:var(--mute);font-size:12px}
+.scr-t td.acts{display:flex;gap:0;padding:0;height:28px}
+.scr-t td.acts button{flex:1;line-height:27px;height:27px;min-height:27px;border:0;border-radius:0;background:none;border-right:1px solid var(--grid)}
+.lnk{flex:1;display:grid;place-items:center;font-weight:600;text-decoration:none}
+.lnk:hover,.scr-t td.acts button:hover{background:var(--head)}
+.sheet .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.sheet .empty{padding:40px 0}.sheet .empty h2{font-size:28px}
+/* home */
+.sheet .home{max-width:440px;gap:14px;padding-top:6vh}
+.sheet .home h1{font-size:36px}
+.sheet .home .lead{font-size:14px}
+.sheet .auth{gap:9px}
+.sheet .mtab button{flex:1}
+.sheet .mlist li{padding:7px 0;border-color:var(--grid)}
+.sheet .mlist a{font-size:17px}
+.sheet .mlist small{font-size:12px}
+@media(max-width:1000px){.sheet .gara{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
