@@ -1,4 +1,6 @@
-# LiftTrack
+# RecMeet
+
+Un prodotto Reclift Media.
 
 Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci dei giudici dal telefono, tabellone, overlay per OBS e risultati in tempo reale.
 
@@ -12,7 +14,7 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 | Overlay su verde | `/g/<gara>/overlay-verde` | OBS con chroma key |
 | Overlay top 10 | `/g/<gara>/overlay-classifica` | OBS: classifica provvisoria della categoria in pedana |
 | Giudici | `/g/<gara>/giudice/1`, `/2`, `/3` | telefoni dei giudici, con PIN |
-| Risultati live | `/g/<gara>/risultati` | pubblico, atleti |
+| Risultati live | `/g/<gara>/risultati` | pubblico, atleti (dalla cache, senza tempo reale) |
 
 - Ordine di chiamata IPF: giro per giro, peso crescente, a parità il lotto più basso.
 - Decisione a maggioranza 2 su 3, cartellini rosso, blu e giallo.
@@ -27,6 +29,8 @@ Un sito statico senza passaggi di compilazione:
 - `index.html`: struttura e stile
 - `app.js`: tutta la logica
 - `config.js`: indirizzo e chiave pubblica di Supabase
+- `api/classifica.js`: classifica pubblica servita dalla cache di Vercel
+- `recmeet-logo.png`, `favicon.png`, `apple-touch-icon.png`: marchio RecMeet
 - `vendor/`: libreria `supabase-js` 2.119.0 (licenza MIT)
 - `supabase/schema.sql`: tabelle, regole di accesso e funzioni del database
 - `vercel.json`: fa rispondere `index.html` a tutti gli indirizzi `/g/...`
@@ -37,7 +41,20 @@ I dati sono divisi per consumare poco traffico:
 - `lifters`: un atleta per riga; ogni modifica spedisce solo l'atleta cambiato
 - `votes`: un voto per giudice, scritto tramite la funzione `cast_vote` che controlla il PIN
 
-La regia invia solo le differenze rispetto all'ultimo salvataggio. Il tempo reale passa da Supabase Realtime: i voti arrivano solo a regia e giudici; la classifica pubblica e i telefoni dei giudici restano collegati solo mentre la pagina è visibile. Se il tempo reale non è disponibile, ogni schermata visibile si riallinea da sola ogni 5 secondi scaricando solo gli atleti cambiati.
+La regia invia solo le differenze rispetto all'ultimo salvataggio. Il tempo reale passa da Supabase Realtime: i voti arrivano solo a regia e giudici; i telefoni dei giudici restano collegati solo mentre la pagina è visibile. Se il tempo reale non è disponibile, ogni schermata visibile si riallinea da sola ogni 5 secondi scaricando solo gli atleti cambiati.
+
+### Due corsie: staff e pubblico
+
+- **Staff** (regia, giudici, desk, speaker, tabellone, overlay OBS): Supabase Realtime, aggiornamenti istantanei. Sono una decina di connessioni.
+- **Pubblico** (`/risultati` senza account): non si collega mai al database. Legge `/api/classifica`, che Vercel tiene in cache per qualche secondo. Con qualsiasi numero di spettatori Supabase riceve al massimo una lettura ogni pochi secondi per gara, quindi il pubblico non può rallentare la gara né consumare le connessioni in tempo reale dello staff.
+
+Rallentamento automatico:
+
+1. La regia sceglie la velocità in **Schermi → Classifica pubblica**: Normale (5 s), Lento (30 s), Minimo (2 min). La stessa scelta allunga anche la cache su Vercel.
+2. Se una risposta è lenta o fallisce, ogni spettatore raddoppia da solo l'intervallo (fino a 12 volte, massimo 2 minuti) e lo riaccorcia gradualmente quando tutto torna normale.
+3. Un margine casuale del ±20% evita che tutti i telefoni chiedano nello stesso istante; con la pagina nascosta non chiede nulla.
+
+Chi apre `/risultati` con l'account dell'organizzatore vede invece la versione in tempo reale.
 
 Stima per una gara di 200 atleti in 3 giorni con circa 10 schermi di staff: circa 1 KB per schermo a ogni alzata, meno di 0,1 GB di traffico in tutto.
 
@@ -45,7 +62,7 @@ Stima per una gara di 200 atleti in 3 giorni con circa 10 schermi di staff: circ
 
 1. **Database.** Su Supabase apri SQL Editor → New query, incolla tutto `supabase/schema.sql` e premi Run. Se il database esisteva già, basta eseguire gli script in `supabase/aggiornamento-*.sql` non ancora eseguiti.
 2. **Sito.** Su Vercel scegli Add New → Project, importa `recliftmedia/lifttrack` e premi Deploy, senza cambiare impostazioni. Da quel momento ogni modifica su GitHub va online da sola.
-3. **Login.** Su Supabase vai in Authentication → URL Configuration e metti in **Site URL** l'indirizzo del sito Vercel, per esempio `https://lifttrack.vercel.app`. Aggiungi lo stesso indirizzo seguito da `/**` anche in **Redirect URLs**. Senza questo passaggio i link nelle mail di conferma non funzionano.
+3. **Login.** Su Supabase vai in Authentication → URL Configuration e metti in **Site URL** l'indirizzo del sito Vercel, per esempio `https://recmeet.vercel.app`. Aggiungi lo stesso indirizzo seguito da `/**` anche in **Redirect URLs**. Senza questo passaggio i link nelle mail di conferma non funzionano.
 
 ## Provarlo sul computer
 

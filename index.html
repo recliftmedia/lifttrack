@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiftTrack</title>
-<meta name="description" content="LiftTrack: gestione delle gare di powerlifting, luci dei giudici, tabellone e overlay per la diretta.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>RecMeet</title>
+<meta name="description" content="RecMeet: gestione delle gare di powerlifting, luci dei giudici, tabellone e overlay per la diretta.">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#111213">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +32,7 @@ kbd{font:600 12px Barlow,sans-serif;opacity:.65;border:1px solid currentColor;bo
 .scroll,pre{overflow-x:auto}
 .top{display:flex;align-items:center;gap:16px;padding:0 max(3vw,12px);background:#111213;color:var(--chalk);min-height:60px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:8px;text-decoration:none;font:800 26px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.2px}
+.brand img{display:block;height:24px;width:auto}
 .tabs{display:flex;gap:2px;flex:1}
 .tabs a{flex:none;text-decoration:none;padding:18px 12px;font-weight:600;color:#bdbfc3;border-bottom:3px solid transparent}
 .tabs a.on{color:#fff;border-color:var(--red)}
@@ -131,6 +134,8 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 .pub-h{background:#111213;color:var(--chalk);padding:28px max(4vw,16px)}
 .pub-h h1{font-size:clamp(32px,5vw,52px)}
 .pub-h p{margin:6px 0 0;color:#b5b8bc}
+.pub-st{margin:10px 0 0;font-size:14px;color:#9b9ea3}.pub-st.slow{color:var(--yel)}
+.pubctl{margin-top:20px}.pubctl .seg{width:max-content;max-width:100%;border-color:var(--line);margin-bottom:6px}.pubctl .seg button{color:var(--ink)}.pubctl .seg button.on{background:var(--ink);color:var(--bg)}
 .live{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font:700 18px 'Barlow Condensed',Barlow,sans-serif;color:var(--yel)}
 /* scoreboard */
 .r-tabellone,.r-giudice{background:#0b0c0d;color:var(--chalk)}
@@ -240,7 +245,7 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 .sheet .note{font-size:12px}
 .sheet kbd{font-size:10px;margin-left:5px}
 .sheet .top{min-height:40px;gap:12px;padding:0 16px}
-.sheet .brand{font-size:20px;gap:6px}.sheet .brand svg{width:22px;height:19px}
+.sheet .brand{font-size:20px;gap:6px}.sheet .brand img{height:20px}
 .sheet .tabs a{padding:11px 10px;font-size:13px;border-bottom-width:2px}
 .sheet .stat,.sheet .user{font-size:12px}
 .sheet .user button{min-height:24px;padding:0 8px;font-size:12px}
@@ -348,7 +353,7 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div id="app"><div class="center"><p>Caricamento di LiftTrack…</p></div></div>
+<div id="app"><div class="center"><p>Caricamento di RecMeet…</p></div></div>
 <script src="/vendor/supabase-2.119.0.js"></script>
 <script type="module" src="/app.js"></script>
 </body>

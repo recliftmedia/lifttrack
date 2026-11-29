@@ -1,4 +1,4 @@
-// LiftTrack · gestione gare di powerlifting (regolamento IPF/FIPL)
+// RecMeet · gestione gare di powerlifting (regolamento IPF/FIPL)
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -21,11 +21,11 @@ const GLC = {
 };
 // [kg, colore, altezza, spessore] per il disegno del bilanciere
 const PLATES = [[25, '#d7262b', 176, 22], [20, '#1f5fbf', 176, 20], [15, '#f2c230', 156, 18], [10, '#2e9b4f', 132, 16], [5, '#f3f3f0', 100, 14], [2.5, '#2a2a2a', 82, 12], [1.25, '#c9ccd0', 66, 10], [0.5, '#c9ccd0', 52, 8], [0.25, '#c9ccd0', 46, 7]];
-const LOGO = '<svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><rect x="0" y="11" width="30" height="4" rx="1" fill="#9a9da2"/><rect x="5" y="1" width="6" height="24" rx="1.5" fill="#d7262b"/><rect x="12" y="4" width="4" height="18" rx="1" fill="#1f5fbf"/></svg>';
+const LOGO = '<img src="/recmeet-logo.png" alt="RecMeet" width="113" height="24">';
 
 const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
 const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, lot: null, flight: 'A', team: '', rack: '', S: att3(), B: att3(), D: att3() }, o);
-const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, upd: 0 });
+const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'normal', upd: 0 });
 function sample(name) {
   const s = blank(name);
   s.meet = { name: name || 'Gara di esempio', date: '', place: '', events: 'SBD' };
@@ -131,8 +131,10 @@ function applyLifter(r) {
 }
 function applyVote(row) { if (!row || !(row.seat >= 1 && row.seat <= 3)) return; V[row.seat] = row; renderSoon(); }
 const wantVotes = () => isOwner() || R.v === 'giudice';
-// classifica pubblica e giudici restano collegati solo mentre la pagina si vede
-const onlyVisible = () => !isOwner() && (R.v === 'risultati' || R.v === 'giudice');
+// i telefoni dei giudici restano collegati solo mentre la pagina si vede
+const onlyVisible = () => !isOwner() && R.v === 'giudice';
+// la classifica pubblica non usa mai il tempo reale: legge la copia in cache (vedi sotto)
+const publicLane = () => R.v === 'risultati' && !isOwner();
 
 function subscribe() {
   if (channel) { sb.removeChannel(channel); channel = null; }
@@ -164,9 +166,11 @@ async function resync() {
 }
 
 async function loadMeet(slug) {
-  unsubscribe();
+  unsubscribe(); pubStop();
   meet = null; V = {}; ownerPin = null; hist = []; loadErr = ''; S = blank(); synced = new Map(); syncedMeta = ''; lastSeen = '';
   render();
+  // pubblico senza account sulla classifica: non tocca il database, solo la copia in cache
+  if (R.v === 'risultati' && !session) { pubStart(slug); return; }
   const { data, error } = await sb.from('meets').select('id,slug,owner,state').eq('slug', slug).maybeSingle();
   if (error) { loadErr = 'Non riesco a raggiungere il database: ' + error.message; render(); return; }
   if (!data) { loadErr = 'Gara non trovata. Controlla l’indirizzo.'; render(); return; }
@@ -182,16 +186,63 @@ async function loadMeet(slug) {
   const vs = wantVotes() ? await sb.from('votes').select('*').eq('meet_id', meet.id) : { data: [] };
   (vs.data || []).forEach(r => { V[r.seat] = r; });
   if (isOwner()) loadPin();
-  if (!(onlyVisible() && document.hidden)) subscribe();
+  if (publicLane()) pubStart(slug);
+  else if (!(onlyVisible() && document.hidden)) subscribe();
   render();
 }
 async function loadPin() { const { data } = await sb.from('meet_secrets').select('judge_pin').eq('meet_id', meet.id).maybeSingle(); ownerPin = data ? data.judge_pin : null; render(); }
 document.addEventListener('visibilitychange', () => {
+  if (pub.on) { if (document.hidden) { clearTimeout(pub.timer); pub.timer = 0; } else if (!pub.timer && !pub.busy) pubFetch(); return; }
   if (!meet || !onlyVisible()) return;
   if (document.hidden) unsubscribe(); else { resync(); subscribe(); }
 });
 // riserva: se il tempo reale non è collegato, riallinea ogni 5 secondi (solo con la pagina visibile)
-setInterval(() => { if (meet && !live && !document.hidden) resync(); }, 5000);
+setInterval(() => { if (meet && !live && !pub.on && !document.hidden) resync(); }, 5000);
+
+/* ---------- classifica pubblica: corsia separata dallo staff ----------
+   Il pubblico chiede la classifica a /api/classifica, che risponde dalla cache di Vercel.
+   Intervallo scelto dalla regia (Normale 5 s, Lento 30 s, Minimo 2 min). Se le risposte
+   rallentano o falliscono, ogni spettatore allunga da solo l'intervallo (fino a 12 volte,
+   massimo 2 minuti) e lo riaccorcia piano piano quando tutto torna normale. Un margine
+   casuale del ±20% evita che tutti i telefoni chiedano nello stesso istante. */
+const PUB = { normal: { ms: 5000, t: 'Normale', d: 'aggiornamento ogni 5 secondi' }, slow: { ms: 30000, t: 'Lento', d: 'ogni 30 secondi' }, min: { ms: 120000, t: 'Minimo', d: 'ogni 2 minuti' } };
+const pubMode = () => PUB[S.pub] ? S.pub : 'normal';
+let pub = { on: false, slug: '', timer: 0, busy: false, mult: 1, at: 0, err: false };
+function pubStart(slug) { pubStop(); pub = { on: true, slug, timer: 0, busy: false, mult: 1, at: 0, err: false }; pubFetch(); }
+function pubStop() { clearTimeout(pub.timer); pub.on = false; pub.timer = 0; }
+function pubNext() {
+  clearTimeout(pub.timer); pub.timer = 0;
+  if (!pub.on || document.hidden) return;
+  const base = PUB[pubMode()].ms, ms = Math.min(base * pub.mult, Math.max(base, 120000));
+  pub.timer = setTimeout(pubFetch, ms * (0.8 + Math.random() * 0.4));
+}
+async function pubFetch() {
+  clearTimeout(pub.timer); pub.timer = 0;
+  if (!pub.on || pub.busy) return;
+  const slug = pub.slug, t0 = performance.now();
+  let ok = false;
+  pub.busy = true;
+  try {
+    const r = await fetch('/api/classifica?g=' + encodeURIComponent(slug), { cache: 'no-cache' });
+    if (!pub.on || pub.slug !== slug) return;
+    if (r.status === 404 || r.status === 400) { pubStop(); loadErr = 'Gara non trovata. Controlla l’indirizzo.'; render(); return; }
+    if (!r.ok) throw new Error(r.status);
+    applySnapshot(await r.json());
+    ok = performance.now() - t0 < 2500;
+    pub.err = false;
+  } catch (e) { pub.err = !pub.at || Date.now() - pub.at > 30000; renderSoon(); }
+  finally { pub.busy = false; }
+  pub.mult = ok ? Math.max(1, pub.mult / 1.5) : Math.min(12, pub.mult * 2);
+  pubNext();
+}
+function applySnapshot(d) {
+  if (!d || !d.id) return;
+  if (!meet) meet = { id: d.id, slug: d.slug, owner: null };
+  if (meet.id !== d.id) return;
+  S = Object.assign(blank(), d.state || {}, { lifters: Array.isArray(d.lifters) ? d.lifters : [] });
+  pub.at = Date.now();
+  renderSoon();
+}
 
 const judgePin = () => isOwner() ? ownerPin : lsGet('lt-pin-' + meet.id);
 async function sendVote(seat, rec) {
@@ -240,11 +291,12 @@ const ACT = {
   reset: () => { if (arm !== 'reset') { arm = 'reset'; render(); return; } arm = null; mutate(() => { S = blank(S.meet.name); }); },
   delmeet: async () => { if (arm !== 'delmeet') { arm = 'delmeet'; render(); return; } arm = null; const { error } = await sb.from('meets').delete().eq('id', meet.id); if (!error) { meet = null; home.meets = null; nav('/'); } else setStat('Eliminazione non riuscita'); },
   exp: async (v, b) => { try { await navigator.clipboard.writeText(JSON.stringify(S)); b.textContent = 'Copiato'; } catch (e) { $('#json').value = JSON.stringify(S); b.textContent = 'Copia dal riquadro sotto'; } },
-  imp: () => { try { const d = JSON.parse($('#json').value); if (!Array.isArray(d.lifters)) throw 0; mutate(() => { S = Object.assign(blank(), d); }); } catch (e) { $('#jmsg').textContent = 'Il testo non è un backup LiftTrack valido.'; } },
+  imp: () => { try { const d = JSON.parse($('#json').value); if (!Array.isArray(d.lifters)) throw 0; mutate(() => { S = Object.assign(blank(), d); }); } catch (e) { $('#jmsg').textContent = 'Il testo non è un backup RecMeet valido.'; } },
   copy: async (v, b) => { try { await navigator.clipboard.writeText(v); b.textContent = 'Copiato'; setTimeout(() => { b.textContent = 'Copia'; }, 1500); } catch (e) { b.textContent = 'Selezionalo e copia'; } },
   newpin: async () => { const p = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); const { error } = await sb.from('meet_secrets').update({ judge_pin: p }).eq('meet_id', meet.id); if (!error) { ownerPin = p; render(); } },
   vote: (v, b) => { const c = queue()[0]; if (!c) return; sendVote(R.seat, { k: key(c.l, S.cur.lift, c.n), v: +v, c: b.dataset.c || null }); },
   unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
+  pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
   forgot: async () => {
@@ -276,7 +328,7 @@ const backLink = () => isOwner() ? `<a class="back" href="${href('gara')}">← R
 
 /* ---------- schermate ---------- */
 function topbar(tabs) {
-  return `<header class="top"><a class="brand" href="/">${LOGO}<span>LiftTrack</span></a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session ? `<span class="user">${esc(session.user.email)}<button data-act="logout">Esci</button></span>` : ''}</header>`;
+  return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session ? `<span class="user">${esc(session.user.email)}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
   const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['impostazioni', 'Impostazioni']];
@@ -333,7 +385,7 @@ function vAtleti() {
   const ls = [...S.lifters].sort((a, b) => (a.flight || '').localeCompare(b.flight || '') || (a.lot ?? 999) - (b.lot ?? 999));
   const inp = (l, f, extra = '') => `<input id="f-${l.id}-${f}" data-f="${l.id}|${f}" value="${esc(l[f] ?? '')}" ${f === 'bw' || f === 'lot' ? 'inputmode="decimal" class="r"' : ''} aria-label="${f}" ${extra}>`;
   const sel = (l, f, opts) => `<select id="f-${l.id}-${f}" data-f="${l.id}|${f}" aria-label="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${l[f] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const tip = 'Il lotto è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il lotto più basso. In LiftTrack serve anche come ultimo spareggio in classifica, dopo il totale e il peso corporeo.';
+  const tip = 'Il lotto è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il lotto più basso. In RecMeet serve anche come ultimo spareggio in classifica, dopo il totale e il peso corporeo.';
   const ev = evs();
   const cols = ['19%', '5%', '4.5%', '8.5%', '7.5%', '5.5%', '4.5%', '4.5%', '13%', '7%', ...ev.map(() => (ev.length === 1 ? 10 : 5.2) + '%'), '6%'];
   return shell(`<div class="sh-head"><h3>Atleti iscritti <span class="cnt">${S.lifters.length}</span></h3><div class="tools"><button class="primary" data-act="add">+ Aggiungi atleta</button>${ls.length ? '' : '<button data-act="sample">Carica atleti di esempio</button>'}</div></div>
@@ -355,7 +407,8 @@ function vSchermi() {
   const C = [['tabellone', 'Tabellone', 'Pubblico e commentatori: atleta, peso, dischi, luci e orologio.'], ['overlay', 'Overlay OBS', 'Sorgente browser in OBS, 1920 × 1080, sfondo trasparente.'], ['overlay-verde', 'Overlay su verde', 'Per cattura finestra con chroma key.'], ['overlay-classifica', 'Overlay top 10', 'Classifica provvisoria della categoria dell’atleta in pedana. OBS, 1920 × 1080, trasparente.'], ['giudice/1', 'Giudice 1', 'Laterale sinistro, dal telefono, con PIN.'], ['giudice/2', 'Giudice 2', 'Centrale, dal telefono, con PIN.'], ['giudice/3', 'Giudice 3', 'Laterale destro, dal telefono, con PIN.'], ['risultati', 'Risultati live', 'Classifiche in tempo reale per pubblico e atleti.']];
   return shell(`<div class="sh-head"><h3>Schermi</h3><div class="tools"><span class="note">PIN giudici</span><span class="pin">${esc(ownerPin || '······')}</span><button data-act="newpin">Nuovo PIN</button></div></div>
   <table class="grid scr-t"><colgroup><col style="width:15%"><col style="width:33%"><col><col style="width:150px"></colgroup><thead><tr><th>Schermata</th><th>Uso</th><th>Indirizzo</th><th><span class="vh">Azioni</span></th></tr></thead><tbody>${C.map(([h, t, d]) => `<tr><td><b>${t}</b></td><td class="ro">${d}</td><td><input readonly value="${esc(full(h))}" aria-label="Indirizzo ${t}" onfocus="this.select()"></td><td class="acts"><button data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="lnk" href="${href(h)}">Apri</a></td></tr>`).join('')}</tbody></table>
-  <p class="note">I giudici inseriscono il PIN una volta sola sul telefono. Generane uno nuovo se pensi che lo conosca qualcun altro.</p>`);
+  <p class="note">I giudici inseriscono il PIN una volta sola sul telefono. Generane uno nuovo se pensi che lo conosca qualcun altro.</p>
+  <section class="card pubctl"><h3>Classifica pubblica (Risultati live)</h3><div class="seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale della regia, dei giudici e degli overlay: con molti spettatori la gara non rallenta. Se il traffico cresce, i telefoni del pubblico rallentano da soli. Usa Lento o Minimo solo se vuoi ridurre ancora il traffico.</p></section>`);
 }
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
@@ -403,7 +456,14 @@ function vJudge(seat) {
   const last = showOn() ? `<div style="display:flex;align-items:center;gap:14px"><span>Ultima decisione:</span>${lightsHTML(S.show.lights)}</div>` : '';
   return `${backLink()}<div class="jd">${head}${jmsg ? `<p class="msg">${esc(jmsg)}</p>` : ''}${body}${last}</div>`;
 }
-const vPub = () => { const c = queue()[0]; return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}</header><main class="wrap">${resultsHTML()}</main>`; };
+function pubStatus() {
+  if (!pub.on) return '';
+  const at = pub.at ? new Date(pub.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+  const slow = pubMode() !== 'normal' || pub.mult > 1.01;
+  const t = pub.err ? 'Collegamento lento: riprovo tra poco' + (at ? ` · ultimo aggiornamento ${at}` : '') : (at ? `Aggiornato alle ${at}` : '') + (slow ? ' · aggiornamenti rallentati per il molto pubblico' : '');
+  return t ? `<p class="pub-st ${pub.err || slow ? 'slow' : ''}">${esc(t)}</p>` : '';
+}
+const vPub = () => { const c = queue()[0]; return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}${pubStatus()}</header><main class="wrap">${resultsHTML()}</main>`; };
 const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><p class="lead">${session ? 'Questa gara appartiene a un altro account.' : 'Per gestire la gara accedi con l’account dell’organizzatore.'}</p><div class="row">${session ? '' : '<a href="/"><button class="primary">Accedi</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
 
 function render() {
@@ -412,7 +472,7 @@ function render() {
   let html, cls;
   if (R.home) { html = vHome(); cls = 'r-home'; }
   else if (loadErr) { html = topbar() + `<main class="home"><h1>Ops</h1><p class="lead">${esc(loadErr)}</p><a href="/"><button>Torna all’inizio</button></a></main>`; cls = 'r-home'; }
-  else if (!meet) { html = '<div class="center"><p>Caricamento della gara…</p></div>'; cls = 'r-' + R.v; }
+  else if (!meet) { html = `<div class="center"><p>${pub.on && pub.err ? 'La classifica non risponde in questo momento. Riprovo da solo tra poco…' : 'Caricamento della gara…'}</p></div>`; cls = 'r-' + R.v; }
   else {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
@@ -421,10 +481,10 @@ function render() {
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   $('#app').innerHTML = html;
-  document.title = meet && !R.home ? `${S.meet.name} · LiftTrack` : 'LiftTrack';
+  document.title = meet && !R.home ? `${S.meet.name} · RecMeet` : 'RecMeet';
   if (id) { const n = document.getElementById(id); if (n && n.tagName !== 'BUTTON') { if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') n.value = val; n.focus(); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
 }
-function onRoute() { arm = null; jmsg = ''; R = parse(); if (R.home) { unsubscribe(); meet = null; render(); } else if (!meet || meet.slug !== R.slug) loadMeet(R.slug); else { if (!isOwner()) { if (onlyVisible() && document.hidden) unsubscribe(); else subscribe(); } render(); checkVotes(); } scrollTo(0, 0); }
+function onRoute() { arm = null; jmsg = ''; R = parse(); if (R.home) { unsubscribe(); meet = null; render(); } else if (!meet || meet.slug !== R.slug) loadMeet(R.slug); else if (!isOwner() && (R.v === 'risultati') !== pub.on) loadMeet(R.slug); else { if (!isOwner()) { if (onlyVisible() && document.hidden) unsubscribe(); else subscribe(); } render(); checkVotes(); } scrollTo(0, 0); }
 
 /* ---------- eventi ---------- */
 document.addEventListener('click', e => {
@@ -494,6 +554,6 @@ sb.auth.onAuthStateChange((ev, s) => {
   if (ev === 'PASSWORD_RECOVERY') { home.recovery = true; home.msg = ''; }
   if ((s && s.user.id) !== was) home.meets = null;
   // fuori dal callback: Supabase sconsiglia chiamate al database qui dentro
-  setTimeout(() => { if (meet && isOwner() && !ownerPin) loadPin(); render(); checkVotes(); }, 0);
+  setTimeout(() => { if (meet && pub.on && s && (!meet.owner || s.user.id === meet.owner)) { loadMeet(meet.slug); return; } if (meet && isOwner() && !ownerPin) loadPin(); render(); checkVotes(); }, 0);
 });
 (async () => { const { data } = await sb.auth.getSession(); session = data.session; onRoute(); })();

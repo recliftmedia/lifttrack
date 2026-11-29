@@ -1,4 +1,4 @@
--- LiftTrack · schema del database Supabase
+-- RecMeet · schema del database Supabase
 -- Da eseguire una volta sola: Supabase → SQL Editor → New query → incolla tutto → Run.
 -- Si può rieseguire senza perdere dati.
 

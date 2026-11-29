@@ -1,4 +1,4 @@
--- LiftTrack · aggiornamento del 29/11/2026: un atleta per riga
+-- RecMeet · aggiornamento del 29/11/2026: un atleta per riga
 -- Da eseguire una volta in Supabase → SQL Editor se il database è stato creato
 -- con una versione precedente di schema.sql. Si può rieseguire senza problemi.
 -- Le gare già create vengono convertite in automatico la prima volta che apri la regia.
