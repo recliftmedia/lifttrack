@@ -615,6 +615,34 @@ input.brk-time{border:1px solid var(--grid);border-radius:10px;min-height:44px;w
 
 .r-gara .ft td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r-gara .ft th{overflow:hidden;text-overflow:ellipsis}
+
+/* tentativi con ✓ e ✕, atleta in pedana a mano */
+.sheet .att button{width:22px;font-size:12px;font-weight:800;color:var(--mute);background:var(--head)}
+.sheet .att button.ok.on{background:#2e9b4f;color:#fff}
+.sheet .att button.ko.on{background:#d7262b;color:#fff}
+.sheet .att button.ok:hover{color:#2e9b4f}.sheet .att button.ko:hover{color:#d7262b}
+.sheet .att.g button.ok,.sheet .att.n button.ko{color:#fff}
+.sheet .att.g button.ko,.sheet .att.n button.ok{background:var(--head);color:var(--mute)}
+.pinb{display:inline-grid;place-items:center;width:20px;height:20px;min-height:0;padding:0;margin-right:6px;border:0;border-radius:50%;background:transparent;color:var(--mute);font-size:10px;vertical-align:middle;cursor:pointer}
+.pinb:hover{background:#0a84ff;color:#fff}
+.pinb.on{color:#f2c230;cursor:default;font-size:12px}.pinb.on:hover{background:transparent;color:#f2c230}
+.pinb.off{cursor:default}
+.next li .pinb{margin:0}
+.pill.man{background:#0a84ff;color:#fff;gap:8px}
+.pill.man button{min-height:0;height:20px;padding:0 8px;border:0;border-radius:999px;background:rgba(255,255,255,.22);color:#fff;font-size:11.5px}
+/* premiazioni */
+.awc{padding:0!important}
+.sheet .awb{width:100%;height:31px;min-height:0;border:0;border-radius:0;background:transparent;text-align:left;padding:0 7px;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.awb:hover{background:var(--sel)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:20px}
+.modal-c{width:min(520px,100%);max-height:86vh;overflow:auto;background:var(--card);border-radius:18px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.modal h4{font-size:12.5px;font-weight:600;color:var(--mute);margin:14px 0 4px;letter-spacing:0}
+.awo{display:flex!important;align-items:center;gap:10px;padding:6px 4px;border-radius:8px;cursor:pointer;color:var(--ink)!important}
+.awo:hover{background:var(--soft)}
+.awo input{width:16px;height:16px;min-height:0;margin:0;accent-color:#0a84ff;flex:none}
+.awo span{display:grid}.awo b{font-size:14px;font-weight:600}.awo small{font-size:12px;color:var(--mute);font-weight:400}
+.awo.dis{opacity:.65;cursor:default}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

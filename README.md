@@ -28,6 +28,8 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 - Orologio del tentativo regolabile: clic sul tempo per scriverlo (es. `1:30`), oppure −10 s / +10 s.
 - Timer di pausa con nome (Pausa, Riscaldamento, Premiazioni…): tabellone, overlay, giudici e risultati mostrano il conto alla rovescia e cosa viene dopo.
 - Classifiche filtrabili: tutte, una sola categoria, miglior atleta (IPF Points) o squadre.
+- Premiazioni multiple: oltre alla categoria di iscrizione, un atleta può essere premiato nella stessa categoria di peso di un'altra divisione o in un'assoluta per IPF Points.
+- Atleta in pedana scelto a mano (▶) quando l'ordine va corretto; ✓ e ✕ in ogni tentativo.
 - Classifica a squadre: punti per posizione in categoria configurabili fino a 50 posizioni (predefiniti IPF 12-9-8-7-6-5-4-3-2-1), separata per sesso o unica.
 
 ## Come è fatto

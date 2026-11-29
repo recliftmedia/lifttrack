@@ -13,7 +13,7 @@ const CACHE = { normal: 4, slow: 25, min: 110 };
 
 // solo i campi che servono alla classifica: meno traffico per ogni spettatore
 const slim = l => ({
-  id: l.id, name: l.name, sex: l.sex, eq: l.eq, div: l.div, bw: l.bw, wc: l.wc, lot: l.lot, flight: l.flight, team: l.team,
+  id: l.id, name: l.name, sex: l.sex, eq: l.eq, div: l.div, bw: l.bw, wc: l.wc, awx: l.awx || [], lot: l.lot, flight: l.flight, team: l.team,
   S: (l.S || []).map(a => ({ w: a.w, r: a.r })), B: (l.B || []).map(a => ({ w: a.w, r: a.r })), D: (l.D || []).map(a => ({ w: a.w, r: a.r })),
 });
 
