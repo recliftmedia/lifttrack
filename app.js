@@ -962,7 +962,7 @@ const CARDN = { r: 'rosso', b: 'blu', y: 'giallo' };
 function ovLights() {
   if (!showOn()) return '';
   const sh = S.show, l = findL(sh.id), age = Date.now() - sh.t, cards = [...new Set((sh.lights || []).filter(x => !x.v && x.c).map(x => x.c))];
-  return `<div class="ovl ${sh.good ? 'g' : 'n'}" style="animation-delay:-${age}ms"><div class="ovl-h"><b>${sh.good ? 'Valida' : 'Nulla'}</b><span>${esc(l ? l.name : '')} · ${esc(fmt(sh.w))} kg · ${LN[sh.L]} ${sh.n + 1}</span></div><div class="ovl-lts">${(sh.lights || []).map((x, i) => `<span class="lt ${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, i * 140 - age)}ms">${!x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>${cards.length ? `<ul class="ovl-why">${cards.map(c => `<li><i class="${c}"></i><span><b>Cartellino ${CARDN[c]}</b>${esc((CARDS[sh.L] || {})[c] || '')}</span></li>`).join('')}</ul>` : ''}</div>`;
+  return `<div class="ovl ${sh.good ? 'g' : 'n'}" style="animation-delay:-${age}ms"><div class="ovl-lts">${(sh.lights || []).map((x, i) => `<span class="lt ${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, i * 140 - age)}ms">${!x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>${cards.length ? `<ul class="ovl-why">${cards.map(c => `<li><i class="${c}"></i><span><b>Cartellino ${CARDN[c]}</b>${esc((CARDS[sh.L] || {})[c] || '')}</span></li>`).join('')}</ul>` : ''}</div>`;
 }
 function vOvClass() {
   const s = subject(); if (!s || s.l.wc === 'FC') return backLink();
