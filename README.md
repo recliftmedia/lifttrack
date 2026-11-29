@@ -30,6 +30,9 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 - Classifiche filtrabili: tutte, una sola categoria, miglior atleta (IPF Points) o squadre.
 - Premiazioni multiple: oltre alla categoria di iscrizione, un atleta può essere premiato nella stessa categoria di peso di un'altra divisione o in un'assoluta per IPF Points.
 - Atleta in pedana scelto a mano (▶) quando l'ordine va corretto; ✓ e ✕ in ogni tentativo.
+- Timer del cartellino: dopo ogni decisione 1 minuto per consegnare il peso del tentativo successivo; alla scadenza vale +2,5 kg se valido, lo stesso peso se nullo.
+- Atleti: assenti, filtri rapidi e import del CSV atleti esportato da LiftingCast.
+- Risultati live: tabellone del flight in pedana e di quello successivo.
 - Classifica a squadre: punti per posizione in categoria configurabili fino a 50 posizioni (predefiniti IPF 12-9-8-7-6-5-4-3-2-1), separata per sesso o unica.
 
 ## Come è fatto

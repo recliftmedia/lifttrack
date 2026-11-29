@@ -656,6 +656,34 @@ input.brk-time{border:1px solid var(--grid);border-radius:10px;min-height:44px;w
 /* certificato e tesseramento */
 .sheet td.ck,.sheet th.ck{text-align:center;padding:0}
 .sheet td.ck input{width:16px;height:16px;min-height:0;margin:0;accent-color:#2e9b4f;cursor:pointer;display:inline-block}
+
+/* filtri atleti */
+.afbar{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:0 0 10px}
+.afbar input[type=search]{width:260px;min-height:32px}
+.afbar label{display:grid;gap:2px;font-size:11.5px;color:var(--mute);font-weight:600}
+.afbar select{min-height:32px;width:auto;max-width:200px}
+.sheet .at tr.absent td{background:light-dark(#f6f6f6,#1a1a1a);color:var(--mute)}
+.sheet .at tr.absent td>input,.sheet .at tr.absent td>select{color:var(--mute);text-decoration:line-through}
+.sheet td.ck input.absck{accent-color:#d7262b}
+/* timer cartellini */
+.decl ul{list-style:none;margin:0;padding:0}
+.decl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--grid)}
+.decl li:first-child{border-top:0}
+.decl li span{display:grid;min-width:0}.decl li b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.decl li small{font-size:11px;color:var(--mute)}
+.decl li em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.decl li i{font-style:normal;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+.decl li i.low{color:#d7262b}
+/* overlay top 10: titolo categoria */
+.ovk-title{display:grid;justify-items:center;gap:0;padding:12px 10px 10px;background:#d7262b;color:#fff;text-align:center}
+.ovk-title b{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.ovk-title span{font-size:16px;font-weight:700;opacity:.95;margin-top:3px}
+/* risultati pubblici: tabelloni flight */
+.board h3{margin-bottom:8px}
+.pubb td.att-p.ok{background:color-mix(in srgb,#2e9b4f 18%,transparent);font-weight:700}
+.pubb td.att-p.ko{background:color-mix(in srgb,#d7262b 15%,transparent);text-decoration:line-through;color:var(--mute)}
+.pubb tr.cur td{background:color-mix(in srgb,#f2c230 22%,var(--card))}
+.pubb td .tries{display:block;margin:0}
+@media(max-width:600px){.pubb{min-width:720px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
