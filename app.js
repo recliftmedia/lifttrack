@@ -967,7 +967,7 @@ function ovLights() {
 }
 // overlay top 10, sequenza dopo la decisione: la riga si allunga a destra, compaiono le tre luci,
 // spariscono, la riga rientra e solo dopo (OVK_HOLD) la classifica si aggiorna e l'atleta scorre al nuovo posto
-const OVK_HOLD = 6400;
+const OVK_HOLD = 7000;
 const ovkHold = () => showOn() && Date.now() - S.show.t < OVK_HOLD;
 function vOvClass() {
   let undo = null;
@@ -996,7 +996,7 @@ function vOvClass0() {
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}<i class="${dir === '▲' ? 'up' : dir === '▼' ? 'dn' : 'eq'}">${dir}</i></span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
-    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1000 + i * 450 - age}ms, ${4600 - age}ms"></i>`).join('')}</span>` : '';
+    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1300 - age}ms, ${4800 - age}ms"></i>`).join('')}</span>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${lts ? `animation-delay:-${age}ms` : ''}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
   return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
@@ -1016,8 +1016,8 @@ function flipPlay(prev) {
     if (e.tagName === 'TR') { if (was && Math.abs(was.top - top) > 1) e.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: 'none' }], { duration: 450, easing: ease }); return; }
     if (!was) { e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); return; }
     const d = was.top - top;
-    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 1800, easing: 'cubic-bezier(.45,0,.2,1)' });
-    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 1600, easing: ease }); }
+    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 2600, easing: 'cubic-bezier(.4,0,.2,1)' });
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 2200, easing: ease }); }
   });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
