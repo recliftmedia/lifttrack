@@ -567,23 +567,41 @@ function vOvClass() {
   const k = catKey(s.l), L = s.L, all = liveRank(k);
   let rows = all.slice(0, 10);
   if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
-  // proiezione: dove arriverebbe l'atleta in pedana se il tentativo fosse valido
-  let proj = '';
+  // come nelle grafiche IPF: nella riga dell'atleta in pedana la posizione indica dove arriverebbe se il tentativo fosse valido
+  let projPos = null, up = false;
   if (!showOn() && s.w != null && !bombed(s.l)) {
     const p = subtotal(s.l) - best(s.l, L) + Math.max(best(s.l, L), +s.w);
-    const pos = 1 + all.filter(r => r.l.id !== s.l.id && !r.out && (r.sub > p || (r.sub === p && (r.l.bw ?? 999) < (s.l.bw ?? 999)))).length;
+    projPos = 1 + all.filter(r => r.l.id !== s.l.id && !r.out && (r.sub > p || (r.sub === p && (r.l.bw ?? 999) < (s.l.bw ?? 999)))).length;
     const now = all.findIndex(r => r.l.id === s.l.id) + 1;
-    proj = `<div class="ovk-proj"><span>Se valida</span><b>${pos}°</b>${pos < now ? '<i>▲</i>' : ''}<em>${kg1(p)}</em></div>`;
+    up = !subtotal(s.l) || projPos < now;
   }
-  const head = `<div class="ovk-h"><span class="ovk-tag">${s.l.eq === 'E' ? 'EQ' : 'CL'}</span><b>${esc(wclass(s.l))} kg</b><span>${esc(sexW(s.l.sex))} · ${esc(s.l.div)}</span></div>`;
-  const body = rows.map((r, i) => {
-    const pos = r.out ? '—' : r.sub ? all.indexOf(r) + 1 : '';
+  const body = rows.map(r => {
     const me = r.l.id === s.l.id;
-    const val = r.out ? '<span class="ovk-v out">0,0</span>' : r.sub ? `<span class="ovk-v">${kg1(r.sub)}</span>` : r.call != null ? `<span class="ovk-v call" title="Peso chiamato">${kg1(r.call)}</span>` : '<span class="ovk-v call">—</span>';
-    const strip = me ? `<div class="ovk-att">${s.l[L].map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : n === s.n && !showOn() ? 'cur' : ''}">${a.w == null ? '' : esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}${proj}</div>` : '';
-    return `<li class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}"><span class="ovk-p">${pos}</span><span class="ovk-n">${esc(r.l.name)}</span>${val}</li>${strip}`;
+    const pos = r.out ? '' : r.sub ? all.indexOf(r) + 1 : '';
+    const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}${up ? '<i>▲</i>' : ''}</span>` : `<span class="ovk-p">${pos}</span>`;
+    const val = r.out ? '0,0' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
+    const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
+    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v">${val}</span></li>${strip}`;
   }).join('');
-  return `${backLink()}<div class="ovk">${head}<ol>${body}</ol></div>`;
+  return `${backLink()}<div class="ovk"><div class="ovk-logo"><img src="/recmeet-logo.png" alt="RecMeet"></div><div class="ovk-h"><b>${esc(wclass(s.l))}</b><span>${esc(s.l.div)}</span></div><ol>${body}</ol></div>`;
+}
+// animazioni dell'overlay top 10: chi sale o scende scorre al nuovo posto, chi entra arriva da sinistra, i chili cambiati lampeggiano
+function flipCapture() {
+  if (R.v !== 'overlay-classifica') return null;
+  const m = new Map();
+  document.querySelectorAll('.ovk [data-id]').forEach(e => m.set(e.dataset.id, { top: e.getBoundingClientRect().top, v: e.dataset.v }));
+  return m;
+}
+function flipPlay(prev) {
+  if (!prev || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ease = 'cubic-bezier(.22,.9,.24,1)';
+  document.querySelectorAll('.ovk [data-id]').forEach(e => {
+    const was = prev.get(e.dataset.id), top = e.getBoundingClientRect().top;
+    if (!was) { e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ease }); return; }
+    const d = was.top - top;
+    if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 700, easing: ease });
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: 900, easing: ease }); }
+  });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
 function vOvTimer() {
@@ -633,7 +651,9 @@ function render() {
     else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
+  const fp = flipCapture();
   $('#app').innerHTML = html;
+  flipPlay(fp);
   document.title = meet && !R.home ? `${S.meet.name} · RecMeet` : 'RecMeet';
   if (id) { const n = document.getElementById(id); if (n && n.tagName !== 'BUTTON') { if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') n.value = val; n.focus(); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
 }
