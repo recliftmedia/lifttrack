@@ -686,8 +686,9 @@ function fromLiftingCast(text) {
       const sess = g('session'), fl = g('flight');
       const cg = h.indexOf('cognome'), nm = cg >= 0 && cg !== ix('name') ? g('name') + ' ' + String(r[cg] ?? '').trim() : lcName(g('name'));
       cur = lifter({ mem: g('memberNumber'), sur: cg >= 0 && cg !== ix('name') ? String(r[cg] ?? '').trim() : lcSur(g('name')), name: nm, team: g('team'), lot: num(g('lot')), flight: migFl((sess || '1') + (fl || 'A')), sex: /^(f|d|w)/i.test(g('gender')) ? 'F' : 'M', eq: /equip/i.test(g('rawOrEquipped')) ? 'E' : 'C', bw: num(g('bodyWeight')), born: g('birthDate'), rackS: g('squatRackHeight'), rackB: g('benchRackHeight') });
-      const op = v => { const n = num(v); return n ? n : null; };
-      cur.S[0].w = op(g('squat1')); cur.B[0].w = op(g('bench1')); cur.D[0].w = op(g('dead1'));
+      // LiftingCast segna i tentativi nulli con il peso negativo (-265 = 265 nullo)
+      const op = (L, v) => { const n = num(v); if (!n) return; cur[L][0].w = Math.abs(n); if (n < 0) cur[L][0].r = false; };
+      op('S', g('squat1')); op('B', g('bench1')); op('D', g('dead1'));
       out.push(cur);
       award(cur, g('division'), g('declaredAwardsWeightClass'));
     } else if (cur) award(cur, g('division'), g('declaredAwardsWeightClass'));
@@ -936,7 +937,8 @@ function vOverlay() {
   return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
 }
 // overlay top 10: classifica provvisoria della categoria dell'atleta in pedana
-const catKey = l => [l.sex, l.eq, l.div, l.wc].join('|');
+// categoria per la classifica live: senza categoria di peso (es. prima della pesata o gare solo con l'assoluta) si usano tutti i pesi della divisione
+const catKey = l => [l.sex, l.eq, l.div, l.wc || '*'].join('|');
 const subtotal = l => evs().reduce((s, L) => s + best(l, L), 0);
 const bombed = l => evs().some(L => l[L].every(a => a.r === false));
 const kg1 = w => Number(w).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -945,11 +947,12 @@ const kg1 = w => Number(w).toLocaleString('it-IT', { minimumFractionDigits: 1, m
 function liveRank(k) {
   const L = S.cur.lift;
   const called = l => { const a = l[L] || [], n = a.findIndex(x => x.r == null); return n >= 0 ? a[n].w : null; };
-  return S.lifters.filter(l => !unranked(l) && !l.absent && catKey(l) === k).map(l => ({ l, sub: bombed(l) ? 0 : subtotal(l), out: bombed(l), call: called(l) }))
+  // entrano chi ha già un risultato e chi è nel flight in pedana (con il peso che chiamerà); gli altri flight compaiono quando hanno alzato
+  return S.lifters.filter(l => l.wc !== 'FC' && !l.absent && catKey(l) === k && ((l.flight || '1-1') === S.cur.flight || subtotal(l) > 0 || bombed(l))).map(l => ({ l, sub: bombed(l) ? 0 : subtotal(l), out: bombed(l), call: called(l) }))
     .sort((a, b) => (a.out - b.out) || b.sub - a.sub || (b.sub ? 0 : (b.call ?? 0) - (a.call ?? 0)) || (a.l.bw ?? 999) - (b.l.bw ?? 999) || (tDone(a.l) - tDone(b.l) || 0) || (a.l.lot ?? 999) - (b.l.lot ?? 999));
 }
 function vOvClass() {
-  const s = subject(); if (!s || unranked(s.l)) return backLink();
+  const s = subject(); if (!s || s.l.wc === 'FC') return backLink();
   const k = catKey(s.l), L = s.L, all = liveRank(k);
   let rows = all.slice(0, 10);
   if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
@@ -969,7 +972,7 @@ function vOvClass() {
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
     return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v">${val}</span></li>${strip}`;
   }).join('');
-  return `${backLink()}<div class="ovk"><div class="ovk-title"><b>${esc(wclass(s.l))}</b><span>${esc(s.l.div)}</span></div><ol>${body}</ol></div>`;
+  return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><ol>${body}</ol></div>`;
 }
 // animazioni dell'overlay top 10: chi sale o scende scorre al nuovo posto, chi entra arriva da sinistra, i chili cambiati lampeggiano
 function flipCapture() {
