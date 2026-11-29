@@ -24,13 +24,13 @@ const PLATES = [[25, '#d7262b', 176, 22], [20, '#1f5fbf', 176, 20], [15, '#f2c23
 const LOGO = '<img src="/recmeet-logo.png" alt="RecMeet" width="113" height="24">';
 
 const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
-const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, lot: null, flight: 'A', team: '', rack: '', S: att3(), B: att3(), D: att3() }, o);
+const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, wc: '', lot: null, flight: 'A', team: '', rackS: '', rackB: '', safB: '', S: att3(), B: att3(), D: att3() }, o);
 const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'normal', brk: { on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, upd: 0 });
 function sample(name) {
   const s = blank(name);
   s.meet = { name: name || 'Gara di esempio', date: '', place: '', events: 'SBD' };
   const R = [['Giulia Ferri', 'F', 'Open', 62.4, 'Barbell Torino', 120, 62.5, 140], ['Marta Colombo', 'F', 'Junior', 56.1, 'Forza Verona', 95, 50, 120], ['Sara Gentile', 'F', 'Open', 68.7, 'Powerhouse Bari', 135, 72.5, 160], ['Elena Rinaldi', 'F', 'Master 1', 74.9, 'Barbell Torino', 110, 60, 135], ['Chiara Bassi', 'F', 'Open', 51.6, 'Forza Verona', 90, 52.5, 115], ['Francesca Moretti', 'F', 'Sub-Junior', 59.8, 'Powerhouse Bari', 85, 45, 110], ['Luca Bianchi', 'M', 'Open', 82.6, 'Barbell Torino', 220, 145, 250], ['Marco De Santis', 'M', 'Open', 92.1, 'Forza Verona', 235, 155, 265], ['Andrea Galli', 'M', 'Junior', 73.4, 'Powerhouse Bari', 185, 120, 220], ['Davide Conti', 'M', 'Open', 104.3, 'Barbell Torino', 260, 170, 290], ['Matteo Riva', 'M', 'Master 1', 91.7, 'Forza Verona', 200, 140, 240], ['Simone Fabbri', 'M', 'Open', 81.9, 'Powerhouse Bari', 210, 140, 245], ['Paolo Greco', 'M', 'Open', 118.5, 'Barbell Torino', 280, 185, 300], ['Riccardo Villa', 'M', 'Sub-Junior', 65.2, 'Forza Verona', 160, 100, 195]];
-  R.forEach((r, i) => { const l = lifter({ name: r[0], sex: r[1], div: r[2], bw: r[3], team: r[4], lot: (i * 5) % 14 + 1, flight: r[1] === 'F' ? 'A' : 'B', rack: `S ${8 + i % 5} · P ${3 + i % 3}` }); l.S[0].w = r[5]; l.B[0].w = r[6]; l.D[0].w = r[7]; s.lifters.push(l); });
+  R.forEach((r, i) => { const l = lifter({ name: r[0], sex: r[1], div: r[2], bw: r[3], team: r[4], lot: (i * 5) % 14 + 1, flight: r[1] === 'F' ? 'A' : 'B', rackS: String(8 + i % 5), rackB: String(3 + i % 3), safB: String(2 + i % 3) }); l.wc = autoWc(l); l.S[0].w = r[5]; l.B[0].w = r[6]; l.D[0].w = r[7]; s.lifters.push(l); });
   return s;
 }
 
@@ -46,13 +46,30 @@ const isOwner = () => !!(session && meet && session.user.id === meet.owner);
 const evs = () => S.meet.events === 'B' ? ['B'] : ['S', 'B', 'D'];
 const findL = id => S.lifters.find(l => l.id === id);
 const flights = () => [...new Set(S.lifters.map(l => l.flight || 'A'))].sort();
-function wclass(l) { if (!l.bw) return '—'; const c = WC[l.sex].slice(); if (l.div === 'Sub-Junior' || l.div === 'Junior') c.unshift(l.sex === 'M' ? 53 : 43); for (const x of c) if (l.bw <= x) return x + ''; return c[c.length - 1] + '+'; }
+// classi di peso IPF possibili per l'atleta (53 e 43 kg solo Sub-Junior e Junior)
+function wcList(l) { const c = WC[l.sex].slice(); if (l.div === 'Sub-Junior' || l.div === 'Junior') c.unshift(l.sex === 'M' ? 53 : 43); return [...c.map(String), c[c.length - 1] + '+']; }
+// solo per i dati di esempio e per le gare create prima della scelta manuale
+function autoWc(l) { if (!l.bw) return ''; const c = wcList(l); for (const x of c) if (!x.includes('+') && l.bw <= +x) return x; return c[c.length - 1]; }
+// la categoria è quella scelta dalla regia: un numero, "120+", "FC" (fuori classifica) o vuota
+const wclass = l => l.wc === 'FC' ? 'FC' : (l.wc || '—');
+const unranked = l => !l.wc || l.wc === 'FC';
+// peso corporeo fuori dai limiti della categoria scelta
+function wcWarn(l) { if (!l.bw || !l.wc || l.wc === 'FC') return ''; const c = wcList(l), k = c.indexOf(l.wc); if (k < 0) return 'Categoria non prevista per sesso e divisione scelti'; if (l.wc.includes('+')) return l.bw <= +c[k - 1] ? `BW ${fmt(l.bw)}: rientra in una categoria più leggera` : ''; return l.bw > +l.wc ? `BW ${fmt(l.bw)} oltre il limite di ${l.wc} kg: valuta FC` : ''; }
+// gare create con versioni precedenti: categoria e rack nel vecchio formato
+function norm(l) {
+  if (!l || l._del) return l;
+  if (l.wc === undefined) l.wc = autoWc(l);
+  if (l.rackS === undefined) { const r = String(l.rack || ''), mS = r.match(/S\s*([^·]+)/), mP = r.match(/P\s*([^·]+)/); l.rackS = mS ? mS[1].trim() : ''; l.rackB = mP ? mP[1].trim() : ''; l.safB = ''; }
+  delete l.rack;
+  return l;
+}
+const rackTxt = (l, L) => L === 'S' ? (l.rackS ? 'Rack ' + l.rackS : '') : L === 'B' ? [l.rackB && 'Rack ' + l.rackB, l.safB && 'Sicure ' + l.safB].filter(Boolean).join(' · ') : '';
 const best = (l, L) => Math.max(0, ...l[L].filter(a => a.r === true && a.w != null).map(a => +a.w));
 const total = l => evs().every(L => best(l, L) > 0) ? evs().reduce((s, L) => s + best(l, L), 0) : 0;
 function gl(l) { const t = total(l); if (!t || !l.bw) return 0; const [A, B, C] = GLC[l.sex][l.eq][S.meet.events === 'B' ? 'B' : 'PL']; return t * 100 / (A - B * Math.exp(-C * l.bw)); }
 const key = (l, L, n) => `${l.id}.${L}.${n}`;
 const sexW = s => s === 'F' ? 'Donne' : 'Uomini';
-const cat = l => `${l.sex === 'F' ? 'F' : 'M'} ${wclass(l)} kg · ${l.div}${l.eq === 'E' ? ' · Equipped' : ''}`;
+const cat = l => `${l.sex === 'F' ? 'F' : 'M'} ${l.wc === 'FC' ? 'fuori classifica' : l.wc ? l.wc + ' kg' : 'categoria da scegliere'} · ${l.div}${l.eq === 'E' ? ' · Equipped' : ''}`;
 function queue(L = S.cur.lift, F = S.cur.flight) {
   if (!evs().includes(L)) return [];
   const q = [];
@@ -138,7 +155,7 @@ function applyLifter(r) {
   if (isOwner() && i >= 0 && canon(S.lifters[i]) !== (synced.get(r.id) || '')) return;
   synced.set(r.id, j);
   if (r.data._del) { if (i >= 0) S.lifters.splice(i, 1); }
-  else if (i >= 0) S.lifters[i] = r.data; else S.lifters.push(r.data);
+  else if (i >= 0) S.lifters[i] = norm(r.data); else S.lifters.push(norm(r.data));
   renderSoon();
 }
 function applyVote(row) { if (!row || !(row.seat >= 1 && row.seat <= 3)) return; V[row.seat] = row; renderSoon(); }
@@ -191,9 +208,11 @@ async function loadMeet(slug) {
   const { data: rows } = await sb.from('lifters').select('id,data,updated_at').eq('meet_id', meet.id);
   S = Object.assign(blank(), metaOf(st), { lifters: [] });
   syncedMeta = canon(st);
-  (rows || []).forEach(r => { synced.set(r.id, canon(r.data)); if (r.updated_at > lastSeen) lastSeen = r.updated_at; if (!r.data._del) S.lifters.push(r.data); });
+  let fixed = false;
+  (rows || []).forEach(r => { synced.set(r.id, canon(r.data)); if (r.updated_at > lastSeen) lastSeen = r.updated_at; if (!r.data._del) { const before = canon(r.data); S.lifters.push(norm(r.data)); if (canon(r.data) !== before) fixed = true; } });
+  if (fixed && isOwner()) writeDb();
   // gare create con la versione precedente: gli atleti stavano dentro lo stato della gara
-  if (!(rows || []).length && Array.isArray(st.lifters) && st.lifters.length) { S.lifters = st.lifters; if (isOwner()) writeDb(); }
+  if (!(rows || []).length && Array.isArray(st.lifters) && st.lifters.length) { S.lifters = st.lifters.map(norm); if (isOwner()) writeDb(); }
   else if (Array.isArray(st.lifters) && isOwner()) writeDb();
   const vs = wantVotes() ? await sb.from('votes').select('*').eq('meet_id', meet.id) : { data: [] };
   (vs.data || []).forEach(r => { V[r.seat] = r; });
@@ -251,7 +270,7 @@ function applySnapshot(d) {
   if (!d || !d.id) return;
   if (!meet) meet = { id: d.id, slug: d.slug, owner: null };
   if (meet.id !== d.id) return;
-  S = Object.assign(blank(), d.state || {}, { lifters: Array.isArray(d.lifters) ? d.lifters : [] });
+  S = Object.assign(blank(), d.state || {}, { lifters: Array.isArray(d.lifters) ? d.lifters.map(norm) : [] });
   pub.at = Date.now();
   renderSoon();
 }
@@ -297,7 +316,7 @@ const ACT = {
     const t = $('#csv').value.trim(); if (!t) return;
     const rows = t.split(/\r?\n/).map(r => r.split(/\t|;|,(?=\S)/).map(x => x.trim()));
     if (/nome/i.test(rows[0][0])) rows.shift();
-    mutate(() => { rows.forEach(r => { if (!r[0]) return; const l = lifter({ name: r[0], sex: /^f/i.test(r[1] || '') ? 'F' : 'M', div: DIVS.find(d => d.toLowerCase() === (r[2] || '').toLowerCase()) || 'Open', eq: /^e/i.test(r[3] || '') ? 'E' : 'C', bw: num(r[4]), lot: num(r[5]), flight: (r[6] || 'A').toUpperCase(), team: r[7] || '' }); l.S[0].w = num(r[8]); l.B[0].w = num(r[9]); l.D[0].w = num(r[10]); S.lifters.push(l); }); });
+    mutate(() => { rows.forEach(r => { if (!r[0]) return; const l = lifter({ name: r[0], sex: /^f/i.test(r[1] || '') ? 'F' : 'M', div: DIVS.find(d => d.toLowerCase() === (r[2] || '').toLowerCase()) || 'Open', eq: /^e/i.test(r[3] || '') ? 'E' : 'C', bw: num(r[4]), lot: num(r[5]), flight: (r[6] || 'A').toUpperCase(), team: r[7] || '' }); const w = String(r[11] || '').trim().toUpperCase().replace(/\s*KG$/, ''); if (w === 'FC' || wcList(l).includes(w)) l.wc = w; l.S[0].w = num(r[8]); l.B[0].w = num(r[9]); l.D[0].w = num(r[10]); S.lifters.push(l); }); });
   },
   sample: () => mutate(() => { S = Object.assign(sample(S.meet.name), { upd: S.upd }); }),
   reset: () => { if (arm !== 'reset') { arm = 'reset'; render(); return; } arm = null; mutate(() => { S = blank(S.meet.name); }); },
@@ -345,7 +364,7 @@ function lightsHTML(L, cls = '') { const ls = L || [null, null, null]; return `<
 const chip = (x, cur) => `<span class="chip ${x.r === true ? 'g' : x.r === false ? 'n' : cur ? 'cur' : ''} ${x.auto && x.r == null ? 'auto' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`;
 function subject() { if (showOn()) { const l = findL(S.show.id); if (l) return { l, n: S.show.n, w: S.show.w, L: S.show.L }; } const c = queue()[0]; return c ? Object.assign(c, { L: S.cur.lift }) : null; }
 function banner() { if (!showOn()) return ''; const l = findL(S.show.id); return `<div class="banner ${S.show.good ? 'g' : 'n'}">${S.show.good ? 'Valida' : 'Nulla'} · ${esc(l ? l.name : '')} · ${esc(fmt(S.show.w))} kg</div>`; }
-const backLink = () => isOwner() ? `<a class="back" href="${href('gara')}">← Regia</a>` : '';
+const backLink = () => '';
 
 /* ---------- schermate ---------- */
 function topbar(tabs) {
@@ -402,7 +421,7 @@ function vGara() {
   let body;
   if (c) {
     const a = c.l[L], k = key(c.l, L, c.n);
-    body = `<div class="who-row"><div><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(cat(c.l))} · Lotto ${esc(c.l.lot ?? '—')}${c.l.rack ? ' · Rack ' + esc(c.l.rack) : ''}</div></div><div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${c.n + 1}° tentativo${c.auto ? ' · da confermare' : ''}</span></div></div>
+    body = `<div class="who-row"><div><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(cat(c.l))} · Lotto ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}</div></div><div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${c.n + 1}° tentativo${c.auto ? ' · da confermare' : ''}</span></div></div>
     <div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div>
     <div class="barfig">${platesSVG(c.w)}<p class="load">${esc(loadText(c.w))}</p></div>
     <div class="ctl"><div class="lightrow">${lightsHTML(showOn() ? S.show.lights : null)}<span class="votes" title="Voti ricevuti dai giudici">${[1, 2, 3].map(i => `<i class="${V[i] && V[i].k === k ? 'in' : ''}"></i>`).join('')}</span></div>${clockCtl()}
@@ -419,18 +438,26 @@ function vGara() {
 function vAtleti() {
   const ls = [...S.lifters].sort((a, b) => (a.flight || '').localeCompare(b.flight || '') || (a.lot ?? 999) - (b.lot ?? 999));
   const inp = (l, f, extra = '') => `<input id="f-${l.id}-${f}" data-f="${l.id}|${f}" value="${esc(l[f] ?? '')}" ${f === 'bw' || f === 'lot' ? 'inputmode="decimal" class="r"' : ''} aria-label="${f}" ${extra}>`;
-  const sel = (l, f, opts) => `<select id="f-${l.id}-${f}" data-f="${l.id}|${f}" aria-label="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${l[f] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const tip = 'Il lotto è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il lotto più basso. In RecMeet serve anche come ultimo spareggio in classifica, dopo il totale e il peso corporeo.';
+  const sel = (l, f, opts) => `<select id="f-${l.id}-${f}" data-f="${l.id}|${f}" aria-label="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${(l[f] ?? '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const help = t => `<span class="help" tabindex="0" role="button" aria-label="Spiegazione" data-tip="${t}">?</span>`;
+  const tipLot = 'Il lotto è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il lotto più basso. In RecMeet serve anche come ultimo spareggio in classifica, dopo il totale e il peso corporeo.';
+  const tipCat = 'Categoria di peso scelta all’iscrizione: non cambia da sola col peso corporeo. Se alla pesata l’atleta non rientra, scegli FC: gareggia ma resta fuori classifica e non porta punti alla squadra. Il bordo giallo segnala un peso fuori dai limiti.';
+  const teams = [...new Set(S.lifters.map(l => (l.team || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const ev = evs();
-  const cols = ['19%', '5%', '4.5%', '8.5%', '7.5%', '5.5%', '4.5%', '4.5%', '13%', '7%', ...ev.map(() => (ev.length === 1 ? 10 : 5.2) + '%'), '6%'];
+  const cols = ['14%', '4.5%', '4.5%', '8%', '7%', '5%', '7%', '4.5%', '11%', '5%', '5%', '5%', ...ev.map(() => (ev.length === 1 ? 8 : 4.6) + '%'), '5.5%'];
   return shell(`<div class="sh-head"><h3>Atleti iscritti <span class="cnt">${S.lifters.length}</span></h3><div class="tools"><button class="primary" data-act="add">+ Aggiungi atleta</button>${ls.length ? '' : '<button data-act="sample">Carica atleti di esempio</button>'}</div></div>
-  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Lotto <span class="help" tabindex="0" role="button" aria-label="Cosa significa lotto" data-tip="${tip}">?</span></th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW kg</th><th class="n">Cat.</th><th>Flight</th><th>Squadra</th><th>Rack</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => `<tr><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="n ro">${esc(wclass(l))}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team')}</td><td>${inp(l, 'rack')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Ancora nessun atleta.</p>'}
-  <details class="imp"><summary>Importa da foglio di calcolo</summary><p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; lotto; flight; squadra; apertura squat; apertura panca; apertura stacco.</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140"></textarea><div class="row"><button data-act="csv">Importa righe</button></div></details>`);
+  <datalist id="teams">${teams.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Lotto ${help(tipLot)}</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW</th><th>Cat. ${help(tipCat)}</th><th>Flight</th><th>Squadra</th><th class="n" title="Altezza del rack nello squat">Rack SQ</th><th class="n" title="Altezza del rack nella panca">Rack PA</th><th class="n" title="Altezza delle sicure nella panca">Sicure PA</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => { const w = wcWarn(l); return `<tr><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="${w ? 'wcw' : ''}" title="${esc(w)}">${sel(l, 'wc', [['', '—'], ...[...new Set([...wcList(l), ...(l.wc && l.wc !== 'FC' ? [l.wc] : [])])].map(x => [x, x]), ['FC', 'FC · fuori classifica']])}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team', 'list="teams" autocomplete="off"')}</td><td>${inp(l, 'rackS', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'rackB', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'safB', 'class="r" inputmode="decimal"')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="note">Ancora nessun atleta.</p>'}
+  <details class="imp"><summary>Importa da foglio di calcolo</summary><p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; lotto; flight; squadra; apertura squat; apertura panca; apertura stacco; categoria (es. 63, 120+, FC: facoltativa).</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140;63"></textarea><div class="row"><button data-act="csv">Importa righe</button></div></details>`);
 }
 // categorie: sesso · classic/equipped · divisione · peso
 function groups() {
   const G = new Map();
-  for (const l of S.lifters) { const k = [l.sex === 'F' ? 0 : 1, l.eq, DIVS.indexOf(l.div), parseFloat(wclass(l)) || 999, wclass(l).includes('+') ? 1 : 0].join('|'); if (!G.has(k)) G.set(k, { k, t: `${sexW(l.sex)} · ${l.eq === 'E' ? 'Equipped' : 'Classic'} · ${l.div} · ${wclass(l)} kg`, ls: [] }); G.get(k).ls.push(l); }
+  for (const l of S.lifters) {
+    const un = unranked(l), k = [l.sex === 'F' ? 0 : 1, l.eq, DIVS.indexOf(l.div), un ? 9999 : parseFloat(l.wc) || 999, un ? (l.wc === 'FC' ? 8 : 9) : l.wc.includes('+') ? 1 : 0].join('|');
+    const last = l.wc === 'FC' ? 'Fuori classifica' : !l.wc ? 'Categoria da scegliere' : l.wc + ' kg';
+    if (!G.has(k)) G.set(k, { k, un, t: `${sexW(l.sex)} · ${l.eq === 'E' ? 'Equipped' : 'Classic'} · ${l.div} · ${last}`, ls: [] }); G.get(k).ls.push(l);
+  }
   return [...G.values()].sort((A, B) => { const x = A.k.split('|'), y = B.k.split('|'); for (let i = 0; i < 5; i++) { const d = isNaN(x[i]) ? x[i].localeCompare(y[i]) : x[i] - y[i]; if (d) return d; } return 0; });
 }
 // classifica: totale, poi peso corporeo più basso, poi lotto
@@ -439,6 +466,7 @@ const rankLs = ls => ls.slice().sort((a, b) => total(b) - total(a) || (a.bw ?? 9
 function teamRank(sx) {
   const pts = teamPts(), T = new Map();
   for (const g of groups()) {
+    if (g.un) continue;
     let p = 0;
     for (const l of rankLs(g.ls)) {
       if (!total(l)) continue; p++;
@@ -465,9 +493,9 @@ function resultsHTML() {
   if (!S.lifters.length) return '<div class="card empty"><h2>Nessun risultato</h2><p class="note">I risultati compaiono qui appena iniziano le alzate.</p></div>';
   if (rf.startsWith('c:') && !G.some(g => 'c:' + g.k === rf)) rf = 'all';
   const filt = `<div class="rf"><label>Mostra<select id="rf" data-rf aria-label="Scegli la classifica"><option value="all" ${rf === 'all' ? 'selected' : ''}>Tutte le classifiche</option><option value="best" ${rf === 'best' ? 'selected' : ''}>Miglior atleta (IPF Points)</option><option value="teams" ${rf === 'teams' ? 'selected' : ''}>Classifica a squadre</option><optgroup label="Categorie">${G.map(g => `<option value="c:${g.k}" ${rf === 'c:' + g.k ? 'selected' : ''}>${esc(g.t)}</option>`).join('')}</optgroup></select></label></div>`;
-  const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l)).sort((a, b) => gl(b) - gl(a)).slice(0, rf === 'best' ? 20 : 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)}</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
-  const cats = G.filter(g => rf === 'all' || rf === 'c:' + g.k).map(g => { let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt grid"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:17%"><col style="width:64px">${ev.map(() => '<col>').join('')}<col style="width:9%"><col style="width:96px"></colgroup><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">BW</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rankLs(g.ls).map(l => { const t = total(l); return `<tr><td class="n">${t ? ++p : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('');
-  const note = '<p class="note">IPF Points: formula IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il lotto. Senza un’alzata valida in ogni prova il totale non è assegnato.</p>';
+  const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l) && !unranked(l)).sort((a, b) => gl(b) - gl(a)).slice(0, rf === 'best' ? 20 : 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)}</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
+  const cats = G.filter(g => rf === 'all' || rf === 'c:' + g.k).map(g => { let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt grid"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:17%"><col style="width:64px">${ev.map(() => '<col>').join('')}<col style="width:9%"><col style="width:96px"></colgroup><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">BW</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rankLs(g.ls).map(l => { const t = total(l); return `<tr><td class="n">${t && !g.un ? ++p : g.un && l.wc === 'FC' ? 'FC' : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('');
+  const note = '<p class="note">IPF Points: formula IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il lotto. Senza un’alzata valida in ogni prova il totale non è assegnato. Gli atleti fuori classifica (FC) gareggiano ma non hanno posizione, non entrano nel miglior atleta e non portano punti alla squadra.</p>';
   if (rf === 'best') return filt + (bl ? `<div class="bls">${bl}</div>` : '<p class="note">Nessun atleta ha ancora un totale valido.</p>') + note;
   if (rf === 'teams') return filt + teamHTML();
   if (rf !== 'all') return filt + cats + note;
@@ -522,11 +550,11 @@ function vOverlay() {
   return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
 }
 // overlay top 10: classifica provvisoria della categoria dell'atleta in pedana
-const catKey = l => [l.sex, l.eq, l.div, wclass(l)].join('|');
+const catKey = l => [l.sex, l.eq, l.div, l.wc].join('|');
 const subtotal = l => evs().reduce((s, L) => s + best(l, L), 0);
 const bombed = l => evs().some(L => l[L].every(a => a.r === false));
 function vOvClass() {
-  const s = subject(); if (!s) return backLink();
+  const s = subject(); if (!s || unranked(s.l)) return backLink();
   const k = catKey(s.l);
   const ls = S.lifters.filter(l => catKey(l) === k).sort((a, b) => (bombed(a) - bombed(b)) || subtotal(b) - subtotal(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999)).slice(0, 10);
   const ev = evs();
