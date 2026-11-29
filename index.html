@@ -333,8 +333,8 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 /* schermi e impostazioni */
 .sheet .pin{font-size:22px;letter-spacing:3px}
 .scr-t td>input{color:var(--mute);font-size:12px}
-.scr-t td.acts{display:flex;gap:0;padding:0;height:28px}
-.scr-t td.acts button{flex:1;line-height:27px;height:27px;min-height:27px;border:0;border-radius:0;background:none;border-right:1px solid var(--grid)}
+.scr-t td.acts{padding:0}.scr-t td.acts>div{display:flex;height:100%;min-height:27px}
+.scr-t td.acts button{flex:1;line-height:27px;min-height:27px;border:0;border-radius:0;background:none;border-right:1px solid var(--grid)}
 .lnk{flex:1;display:grid;place-items:center;font-weight:600;text-decoration:none}
 .lnk:hover,.scr-t td.acts button:hover{background:var(--head)}
 .sheet .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
@@ -349,6 +349,40 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 .sheet .mlist a{font-size:17px}
 .sheet .mlist small{font-size:12px}
 @media(max-width:1000px){.sheet .gara{grid-template-columns:minmax(0,1fr)}}
+
+/* correzioni dopo il rebranding */
+.sheet .home h1{margin-bottom:6px}
+.alt{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:2px}
+.link{background:none;border:0;padding:0;min-height:0;height:auto;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.sheet .link{min-height:0;padding:0;font-size:13px}
+.sheet label.chk,.chk{display:flex;gap:8px;align-items:center;gap:8px;color:var(--ink);font-size:13px;font-weight:500;cursor:pointer}
+.chk input{width:16px;height:16px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--ink)}
+.scr-t td.ro{white-space:normal}
+/* tabellone: sta sempre dentro lo schermo, anche su un portatile */
+.tb{height:100vh;min-height:0;overflow:hidden;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:1.6vh}
+.tb-nm{font-size:min(7.5vw,10.5vh)}
+.tb-meta{font-size:min(2vw,3vh);margin:.6vh 0 1.4vh}
+.tb-kg b{font-size:min(14vw,21vh)}
+.tb-kg small{font-size:min(3vw,4.5vh)}.tb-kg span{font-size:min(2.4vw,3.6vh)}
+.chips.big .chip{font-size:min(2.4vw,3.6vh);min-width:min(9vw,13vh)}
+.tb-bar{min-height:0;display:flex;align-items:center}.tb-bar svg{max-height:100%;height:100%}
+.lights.xl .lt{width:min(9vw,13vh);height:min(9vw,13vh)}
+.clock.xl{font-size:min(9vw,14vh)}
+.tb-next{font-size:min(1.8vw,2.8vh)}
+.tb-h{font-size:min(2.4vw,3.6vh)}
+.r-tabellone .back{top:auto;bottom:12px}
+
+@media(max-width:600px){
+  .sheet .stack,.sheet .stack tbody{display:block;width:100%}
+  .sheet .stack colgroup{display:none}
+  .sheet .stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--grid)}
+  .sheet .stack td{display:flow-root;border:0;height:auto;padding:2px 0 2px 104px;text-align:start;overflow:visible;white-space:normal}
+  .sheet .stack td::before{color:var(--mute);font:500 12px/1.6 Barlow,sans-serif;width:96px;margin-inline-start:-104px}
+  .sheet .stack td:first-child{font-weight:700}
+  .sheet .rt .tries{display:inline;margin-left:6px}
+  .sheet .card>h3{padding-bottom:2px}
+}
+.r-giudice .back{top:auto;bottom:12px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
