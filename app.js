@@ -1016,14 +1016,14 @@ function vOvClass0() {
     // posizione provvisoria per tutti: chi non ha ancora un risultato è messo in base al peso che chiamerà
     const pos = r.out ? '' : all.indexOf(r) + 1;
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}<i class="${dir === '▲' ? 'up' : dir === '▼' ? 'dn' : 'eq'}">${dir}</i></span>` : `<span class="ovk-p">${pos}</span>`;
-    const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
+    const val = r.out ? 'FG' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     // i chili sotto l'atleta: dopo le luci si chiudono, e durante lo spostamento non ci sono più
     const judged = ovkKeep() && S.show.id === r.l.id, sAge = judged ? Date.now() - S.show.t : 0;
     const strip = me && !(judged && !ovkHold()) ? `<div class="ovk-att ${judged ? 'closing' : ''}" data-id="att-${r.l.id}" style="${judged ? `animation-delay:${6 * OVK_U - sAge}ms` : ''}">${s.l[L].map((a, n) => [a, n]).filter(([a]) => a.w != null && !(a.auto && a.r == null)).map(([a, n]) => { const now = judged && n === S.show.n && a.r == null; return `<span class="${now ? (S.show.good ? 'g turn' : 'n turn') : a.r === true ? 'g' : a.r === false ? 'n' : 'c'}" ${now ? `style="animation-delay:${OVK_U - sAge}ms"` : ''}>${esc(kg1(a.w).replace(/,0$/, ''))}</span>`; }).join('')}</div>` : '';
     const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${OVK_U - age}ms, ${4 * OVK_U - age}ms"></i>`).join('')}</span>` : '';
     // uscita (6-7 s): la riga si stringe, perde il colore e i chili spariscono; entrata del successivo (8-9 s): l'esatto opposto
     const nAge = S.show ? Date.now() - S.show.t - OVK_NEXT : 1e9, leave = me && judged && ovkHold(), enter = me && !ovkKeep() && nAge >= 0 && nAge < OVK_U;
-    return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${leave ? `animation-delay:${6 * OVK_U - sAge}ms` : enter ? `animation-delay:-${nAge}ms` : ''}" class="${me ? 'me' : ''} ${leave ? 'leaving' : ''} ${enter ? 'entering' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
+    return `<li data-id="${r.l.id}" data-v="${esc(val)}" style="${leave ? `animation-delay:${6 * OVK_U - sAge}ms` : enter ? `animation-delay:-${nAge}ms` : ''}" class="${me ? 'me' : ''} ${leave ? 'leaving' : ''} ${enter ? 'entering' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}" ${r.out ? 'title="Fuori gara: tre nulle in un’alzata"' : ''}>${val}</span>${lts}</li>${strip}`;
   }).join('');
   return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
 }
