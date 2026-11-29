@@ -64,7 +64,7 @@ const clk = r => { const s = Math.ceil(r / 1000); return `${Math.floor(s / 60)}:
 const showOn = () => !!(S.show && Date.now() - S.show.t < 9000);
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'risultati', 'giudice'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'risultati', 'giudice'];
 const REGIA = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
@@ -80,13 +80,32 @@ const href = v => v === 'gara' ? base() : `${base()}/${v}`;
 const full = v => location.origin + href(v);
 function nav(url) { if (url !== location.pathname) history.pushState(null, '', url); onRoute(); }
 
-/* ---------- sincronizzazione ---------- */
+/* ---------- sincronizzazione ----------
+   Dati divisi in due per consumare poco:
+   - meets.state: solo i dati "live" della gara (info, atleta in pedana, orologio, luci): circa 1 KB
+   - lifters: un atleta per riga, così una modifica spedisce solo quell'atleta
+   Ogni scrittura confronta lo stato con l'ultimo salvato e invia solo le differenze. */
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v);
+const metaOf = st => { const { lifters, ...m } = st; return m; };
+let synced = new Map(), syncedMeta = '', lastSeen = '', live = false, rTimer = 0;
+const renderSoon = () => { if (!rTimer) rTimer = setTimeout(() => { rTimer = 0; render(); checkVotes(); }, 30); };
 function setStat(t, ok) { stat = t; statOk = !!ok; const e = $('#stat'); if (e) { e.textContent = t; e.classList.toggle('ok', statOk); } }
 async function writeDb() {
   if (writing) { dirty = true; return; }
   writing = true;
-  const { error } = await sb.from('meets').update({ state: S, updated_at: new Date().toISOString() }).eq('id', meet.id);
-  if (error) setStat('Salvataggio non riuscito: ' + error.message); else setStat('Online · salvato', true);
+  try {
+    const cur = new Map(S.lifters.map(l => [l.id, canon(l)]));
+    const up = [];
+    for (const [id, j] of cur) if (synced.get(id) !== j) up.push({ meet_id: meet.id, id, data: JSON.parse(j) });
+    for (const [id, j] of synced) if (!cur.has(id) && !JSON.parse(j)._del) up.push({ meet_id: meet.id, id, data: { id, _del: true } });
+    if (up.length) {
+      for (let k = 0; k < up.length; k += 100) { const { error } = await sb.from('lifters').upsert(up.slice(k, k + 100), { onConflict: 'meet_id,id' }); if (error) throw error; }
+      up.forEach(x => synced.set(x.id, canon(x.data)));
+    }
+    const m = canon(metaOf(S));
+    if (m !== syncedMeta) { const { error } = await sb.from('meets').update({ state: JSON.parse(m), updated_at: new Date().toISOString() }).eq('id', meet.id); if (error) throw error; syncedMeta = m; }
+    setStat(live ? 'Online · tempo reale' : 'Online · salvato', true);
+  } catch (e) { setStat('Salvataggio non riuscito: ' + (e.message || 'errore')); }
   writing = false;
   if (dirty) { dirty = false; writeDb(); }
 }
@@ -94,38 +113,85 @@ function save() { if (!isOwner()) return; S.upd = Date.now(); render(); writeDb(
 function mutate(fn) { if (!isOwner()) return; hist.push(JSON.stringify(S)); if (hist.length > 40) hist.shift(); fn(); save(); }
 function applyRemote(st) {
   if (!st || typeof st !== 'object') return;
-  if (st.upd !== S.upd && (!(writing || dirty) || st.upd > S.upd)) { S = Object.assign(blank(), st); render(); checkVotes(); }
+  const m = metaOf(st);
+  if (m.upd !== S.upd && (!(writing || dirty) || m.upd > S.upd)) { S = Object.assign(blank(), m, { lifters: S.lifters }); syncedMeta = canon(m); renderSoon(); }
 }
-function applyVote(row) { if (!row || !(row.seat >= 1 && row.seat <= 3)) return; V[row.seat] = row; render(); checkVotes(); }
+function applyLifter(r) {
+  if (!r || !r.id || !r.data) return;
+  if (r.updated_at && r.updated_at > lastSeen) lastSeen = r.updated_at;
+  const j = canon(r.data);
+  if (synced.get(r.id) === j) return;
+  const i = S.lifters.findIndex(l => l.id === r.id);
+  // la regia non si fa sovrascrivere una modifica che sta ancora salvando
+  if (isOwner() && i >= 0 && canon(S.lifters[i]) !== (synced.get(r.id) || '')) return;
+  synced.set(r.id, j);
+  if (r.data._del) { if (i >= 0) S.lifters.splice(i, 1); }
+  else if (i >= 0) S.lifters[i] = r.data; else S.lifters.push(r.data);
+  renderSoon();
+}
+function applyVote(row) { if (!row || !(row.seat >= 1 && row.seat <= 3)) return; V[row.seat] = row; renderSoon(); }
+const wantVotes = () => isOwner() || R.v === 'giudice';
+// classifica pubblica e giudici restano collegati solo mentre la pagina si vede
+const onlyVisible = () => !isOwner() && (R.v === 'risultati' || R.v === 'giudice');
+
+function subscribe() {
+  if (channel) { sb.removeChannel(channel); channel = null; }
+  live = false;
+  const ch = sb.channel('meet-' + meet.id + '-' + uid())
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'meets', filter: `id=eq.${meet.id}` }, p => applyRemote(p.new && p.new.state))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'lifters', filter: `meet_id=eq.${meet.id}` }, p => applyLifter(p.new));
+  if (wantVotes()) ch.on('postgres_changes', { event: '*', schema: 'public', table: 'votes', filter: `meet_id=eq.${meet.id}` }, p => applyVote(p.new));
+  channel = ch.subscribe(st => {
+    const was = live; live = st === 'SUBSCRIBED';
+    if (live) { setStat('Online · tempo reale', true); if (!was) resync(); }
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') setStat('Tempo reale non disponibile, aggiorno ogni 5 s');
+  });
+}
+function unsubscribe() { if (channel) { sb.removeChannel(channel); channel = null; } live = false; }
+// riallinea: stato live, atleti cambiati dall'ultimo aggiornamento visto, voti
+async function resync() {
+  if (!meet) return;
+  const id = meet.id;
+  const [m, ls, vs] = await Promise.all([
+    sb.from('meets').select('state').eq('id', id).maybeSingle(),
+    lastSeen ? sb.from('lifters').select('id,data,updated_at').eq('meet_id', id).gt('updated_at', lastSeen) : sb.from('lifters').select('id,data,updated_at').eq('meet_id', id),
+    wantVotes() ? sb.from('votes').select('*').eq('meet_id', id) : Promise.resolve({ data: [] }),
+  ]);
+  if (!meet || meet.id !== id) return;
+  if (m.data) applyRemote(m.data.state);
+  (ls.data || []).forEach(applyLifter);
+  (vs.data || []).forEach(applyVote);
+}
 
 async function loadMeet(slug) {
-  if (channel) { sb.removeChannel(channel); channel = null; }
-  meet = null; V = {}; ownerPin = null; hist = []; loadErr = ''; S = blank();
+  unsubscribe();
+  meet = null; V = {}; ownerPin = null; hist = []; loadErr = ''; S = blank(); synced = new Map(); syncedMeta = ''; lastSeen = '';
   render();
   const { data, error } = await sb.from('meets').select('id,slug,owner,state').eq('slug', slug).maybeSingle();
   if (error) { loadErr = 'Non riesco a raggiungere il database: ' + error.message; render(); return; }
   if (!data) { loadErr = 'Gara non trovata. Controlla l’indirizzo.'; render(); return; }
   meet = { id: data.id, slug: data.slug, owner: data.owner };
-  S = Object.assign(blank(), data.state || {});
-  const vs = await sb.from('votes').select('*').eq('meet_id', meet.id);
+  const st = data.state || {};
+  const { data: rows } = await sb.from('lifters').select('id,data,updated_at').eq('meet_id', meet.id);
+  S = Object.assign(blank(), metaOf(st), { lifters: [] });
+  syncedMeta = canon(st);
+  (rows || []).forEach(r => { synced.set(r.id, canon(r.data)); if (r.updated_at > lastSeen) lastSeen = r.updated_at; if (!r.data._del) S.lifters.push(r.data); });
+  // gare create con la versione precedente: gli atleti stavano dentro lo stato della gara
+  if (!(rows || []).length && Array.isArray(st.lifters) && st.lifters.length) { S.lifters = st.lifters; if (isOwner()) writeDb(); }
+  else if (Array.isArray(st.lifters) && isOwner()) writeDb();
+  const vs = wantVotes() ? await sb.from('votes').select('*').eq('meet_id', meet.id) : { data: [] };
   (vs.data || []).forEach(r => { V[r.seat] = r; });
   if (isOwner()) loadPin();
-  channel = sb.channel('meet-' + meet.id)
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'meets', filter: `id=eq.${meet.id}` }, p => applyRemote(p.new && p.new.state))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'votes', filter: `meet_id=eq.${meet.id}` }, p => applyVote(p.new))
-    .subscribe(st => { if (st === 'SUBSCRIBED') setStat('Online · tempo reale', true); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') setStat('Tempo reale non disponibile, aggiorno ogni 15 s'); });
+  if (!(onlyVisible() && document.hidden)) subscribe();
   render();
 }
 async function loadPin() { const { data } = await sb.from('meet_secrets').select('judge_pin').eq('meet_id', meet.id).maybeSingle(); ownerPin = data ? data.judge_pin : null; render(); }
-// rete di sicurezza se il tempo reale cade
-setInterval(async () => {
-  if (!meet || document.visibilityState !== 'visible' || statOk && stat.includes('tempo reale')) return;
-  const { data } = await sb.from('meets').select('state').eq('id', meet.id).maybeSingle();
-  if (data) applyRemote(data.state);
-  const vs = await sb.from('votes').select('*').eq('meet_id', meet.id);
-  (vs.data || []).forEach(r => { V[r.seat] = r; });
-  checkVotes();
-}, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (!meet || !onlyVisible()) return;
+  if (document.hidden) unsubscribe(); else { resync(); subscribe(); }
+});
+// riserva: se il tempo reale non è collegato, riallinea ogni 5 secondi (solo con la pagina visibile)
+setInterval(() => { if (meet && !live && !document.hidden) resync(); }, 5000);
 
 const judgePin = () => isOwner() ? ownerPin : lsGet('lt-pin-' + meet.id);
 async function sendVote(seat, rec) {
@@ -232,7 +298,7 @@ function vHome() {
   const loadingM = home.meets == null; if (loadingM) loadMeets();
   const ms = home.meets || [];
   return topbar() + `<main class="home"><h1>Le tue gare</h1>
-  <section class="card">${loadingM ? '<p class="note">Caricamento…</p>' : ms.length ? `<ul class="mlist">${ms.map(m => `<li><a href="/g/${esc(m.slug)}">${esc(m.state && m.state.meet && m.state.meet.name || m.slug)}<small>/g/${esc(m.slug)} · ${(m.state && m.state.lifters || []).length} atleti</small></a><a href="/g/${esc(m.slug)}"><button>Apri regia</button></a></li>`).join('')}</ul>` : '<p class="note">Non hai ancora creato gare.</p>'}</section>
+  <section class="card">${loadingM ? '<p class="note">Caricamento…</p>' : ms.length ? `<ul class="mlist">${ms.map(m => `<li><a href="/g/${esc(m.slug)}">${esc(m.state && m.state.meet && m.state.meet.name || m.slug)}<small>/g/${esc(m.slug)}${m.state && m.state.meet && m.state.meet.date ? ' · ' + esc(m.state.meet.date) : ''}</small></a><a href="/g/${esc(m.slug)}"><button>Apri regia</button></a></li>`).join('')}</ul>` : '<p class="note">Non hai ancora creato gare.</p>'}</section>
   <form class="card auth" id="f-new"><h3 style="margin:0">Nuova gara</h3><label>Nome della gara<input id="mn" required maxlength="80" placeholder="Trofeo d’Inverno Classic"></label><label style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input id="ms" type="checkbox" style="width:22px;min-height:22px"> Inserisci atleti di esempio</label><button class="primary" ${home.busy ? 'disabled' : ''}>Crea gara</button>${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}</form></main>`;
 }
 async function loadMeets() {
@@ -286,7 +352,7 @@ function resultsHTML() {
 }
 const vClass = () => shell(resultsHTML());
 function vSchermi() {
-  const C = [['tabellone', 'Tabellone', 'Pubblico e commentatori: atleta, peso, dischi, luci e orologio.'], ['overlay', 'Overlay OBS', 'Sorgente browser in OBS, 1920 × 1080, sfondo trasparente.'], ['overlay-verde', 'Overlay su verde', 'Per cattura finestra con chroma key.'], ['giudice/1', 'Giudice 1', 'Laterale sinistro, dal telefono, con PIN.'], ['giudice/2', 'Giudice 2', 'Centrale, dal telefono, con PIN.'], ['giudice/3', 'Giudice 3', 'Laterale destro, dal telefono, con PIN.'], ['risultati', 'Risultati live', 'Classifiche in tempo reale per pubblico e atleti.']];
+  const C = [['tabellone', 'Tabellone', 'Pubblico e commentatori: atleta, peso, dischi, luci e orologio.'], ['overlay', 'Overlay OBS', 'Sorgente browser in OBS, 1920 × 1080, sfondo trasparente.'], ['overlay-verde', 'Overlay su verde', 'Per cattura finestra con chroma key.'], ['overlay-classifica', 'Overlay top 10', 'Classifica provvisoria della categoria dell’atleta in pedana. OBS, 1920 × 1080, trasparente.'], ['giudice/1', 'Giudice 1', 'Laterale sinistro, dal telefono, con PIN.'], ['giudice/2', 'Giudice 2', 'Centrale, dal telefono, con PIN.'], ['giudice/3', 'Giudice 3', 'Laterale destro, dal telefono, con PIN.'], ['risultati', 'Risultati live', 'Classifiche in tempo reale per pubblico e atleti.']];
   return shell(`<div class="sh-head"><h3>Schermi</h3><div class="tools"><span class="note">PIN giudici</span><span class="pin">${esc(ownerPin || '······')}</span><button data-act="newpin">Nuovo PIN</button></div></div>
   <table class="grid scr-t"><colgroup><col style="width:15%"><col style="width:33%"><col><col style="width:150px"></colgroup><thead><tr><th>Schermata</th><th>Uso</th><th>Indirizzo</th><th><span class="vh">Azioni</span></th></tr></thead><tbody>${C.map(([h, t, d]) => `<tr><td><b>${t}</b></td><td class="ro">${d}</td><td><input readonly value="${esc(full(h))}" aria-label="Indirizzo ${t}" onfocus="this.select()"></td><td class="acts"><button data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="lnk" href="${href(h)}">Apri</a></td></tr>`).join('')}</tbody></table>
   <p class="note">I giudici inseriscono il PIN una volta sola sul telefono. Generane uno nuovo se pensi che lo conosca qualcun altro.</p>`);
@@ -309,6 +375,17 @@ function vOverlay() {
   const s = subject(); if (!s) return backLink();
   const parts = evs().filter(x => x !== s.L && best(s.l, x)).map(x => `${LN[x]} ${fmt(best(s.l, x))}`).join(' · ');
   return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
+}
+// overlay top 10: classifica provvisoria della categoria dell'atleta in pedana
+const catKey = l => [l.sex, l.eq, l.div, wclass(l)].join('|');
+const subtotal = l => evs().reduce((s, L) => s + best(l, L), 0);
+const bombed = l => evs().some(L => l[L].every(a => a.r === false));
+function vOvClass() {
+  const s = subject(); if (!s) return backLink();
+  const k = catKey(s.l);
+  const ls = S.lifters.filter(l => catKey(l) === k).sort((a, b) => (bombed(a) - bombed(b)) || subtotal(b) - subtotal(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999)).slice(0, 10);
+  const ev = evs();
+  return `${backLink()}<div class="ovc"><div class="ovc-h"><b>${esc(sexW(s.l.sex))} ${esc(wclass(s.l))} kg</b><span>${esc(s.l.div)}${s.l.eq === 'E' ? ' · Equipped' : ''} · Top 10</span></div><table><thead><tr><th>#</th><th>Atleta</th>${ev.map(L => `<th>${({ S: 'SQ', B: 'PA', D: 'ST' })[L]}</th>`).join('')}<th>Tot.</th></tr></thead><tbody>${ls.map((l, i) => `<tr class="${l.id === s.l.id ? 'me' : ''}"><td>${bombed(l) ? '—' : i + 1}</td><td>${esc(l.name)}</td>${ev.map(L => `<td>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</td>`).join('')}<td><b>${bombed(l) ? '—' : subtotal(l) ? esc(fmt(subtotal(l))) : '—'}</b></td></tr>`).join('')}</tbody></table></div>`;
 }
 function vJudge(seat) {
   const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
@@ -340,14 +417,14 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   $('#app').innerHTML = html;
   document.title = meet && !R.home ? `${S.meet.name} · LiftTrack` : 'LiftTrack';
   if (id) { const n = document.getElementById(id); if (n && n.tagName !== 'BUTTON') { if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') n.value = val; n.focus(); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
 }
-function onRoute() { arm = null; jmsg = ''; R = parse(); if (R.home) { if (channel) { sb.removeChannel(channel); channel = null; } meet = null; render(); } else if (!meet || meet.slug !== R.slug) loadMeet(R.slug); else { render(); checkVotes(); } scrollTo(0, 0); }
+function onRoute() { arm = null; jmsg = ''; R = parse(); if (R.home) { unsubscribe(); meet = null; render(); } else if (!meet || meet.slug !== R.slug) loadMeet(R.slug); else { if (!isOwner()) { if (onlyVisible() && document.hidden) unsubscribe(); else subscribe(); } render(); checkVotes(); } scrollTo(0, 0); }
 
 /* ---------- eventi ---------- */
 document.addEventListener('click', e => {
@@ -380,9 +457,11 @@ document.addEventListener('submit', async e => {
     home.busy = true; render();
     const slug = slugify(name) + '-' + Math.random().toString(36).slice(2, 6);
     const state = withSample ? sample(name) : blank(name); state.upd = Date.now();
-    const { error } = await sb.from('meets').insert({ slug, state });
+    const { data: row, error } = await sb.from('meets').insert({ slug, state: metaOf(state) }).select('id').single();
+    let err = error;
+    if (!err && state.lifters.length) err = (await sb.from('lifters').insert(state.lifters.map(l => ({ meet_id: row.id, id: l.id, data: l })))).error;
     home.busy = false;
-    if (error) { home.msg = 'Non riesco a creare la gara: ' + error.message; home.ok = false; render(); return; }
+    if (err) { home.msg = 'Non riesco a creare la gara: ' + err.message; home.ok = false; render(); return; }
     home.meets = null; home.msg = ''; nav('/g/' + slug);
   } else if (f.id === 'f-pin') {
     const pin = $('#pin').value.trim();
