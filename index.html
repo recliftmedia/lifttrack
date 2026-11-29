@@ -643,6 +643,19 @@ input.brk-time{border:1px solid var(--grid);border-radius:10px;min-height:44px;w
 .awo input{width:16px;height:16px;min-height:0;margin:0;accent-color:#0a84ff;flex:none}
 .awo span{display:grid}.awo b{font-size:14px;font-weight:600}.awo small{font-size:12px;color:var(--mute);font-weight:400}
 .awo.dis{opacity:.65;cursor:default}
+
+/* pulsante Chiama / In pedana */
+.pcol{text-align:center!important;padding:0 4px!important}
+.callb{display:inline-flex;align-items:center;justify-content:center;height:22px;min-height:0!important;padding:0 10px!important;border-radius:999px;border:1px solid #0a84ff!important;background:transparent!important;color:#0a84ff!important;font-size:11.5px!important;font-weight:700;cursor:pointer;white-space:nowrap}
+.callb:hover{background:#0a84ff!important;color:#fff!important}
+.callb.on{border-color:#f2c230!important;background:#f2c230!important;color:#1d1d1f!important;cursor:default}
+.callb.sm{height:20px;padding:0 8px!important;font-size:11px!important;margin-left:6px}
+.r-gara .next li{grid-template-columns:20px minmax(0,1fr) auto}
+.onum{color:var(--mute);font-size:12px;text-align:center}
+.sheet .ft tr.fin td{color:var(--mute)}
+/* certificato e tesseramento */
+.sheet td.ck,.sheet th.ck{text-align:center;padding:0}
+.sheet td.ck input{width:16px;height:16px;min-height:0;margin:0;accent-color:#2e9b4f;cursor:pointer;display:inline-block}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
