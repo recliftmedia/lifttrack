@@ -845,6 +845,31 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .ovk-sub{height:28px;line-height:28px;text-align:center;background:#1d1f22;color:#f0473c;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-top:1px solid #2a2d31}
 .ovk li.dim .ovk-p{color:#8d9096}
 .ovk-v.fc{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#f0473c!important}
+
+/* overlay top 10: luci accanto ai chili e pannello delle luci in basso a destra */
+.ovk li.haslt{grid-template-columns:30px minmax(0,1fr) auto auto}
+.ovk-lts{display:flex;gap:5px;margin-left:10px}
+.ovk-lts i{width:13px;height:13px;border-radius:50%;animation:ltin .45s cubic-bezier(.2,1.4,.4,1) both}
+.ovk-lts i.w{background:#fff;box-shadow:0 0 0 1.5px #111213 inset,0 0 8px rgba(255,255,255,.6)}
+.ovk li.me .ovk-lts i.w{background:#fff;box-shadow:0 0 0 2px #c9cbcf}
+.ovk-lts i.r{background:#d7262b;box-shadow:0 0 8px rgba(215,38,43,.7)}
+@keyframes ltin{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.ovl{position:fixed;right:40px;bottom:40px;width:440px;text-align:left;white-space:normal;font-family:var(--f);color:#fff;background:#111213;border-radius:4px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:ovl 9s linear both}
+@keyframes ovl{0%{opacity:0;transform:translateY(40px)}5%{opacity:1;transform:none}93%{opacity:1;transform:none}100%{opacity:0;transform:translateY(20px)}}
+.ovl-h{display:grid;gap:2px;padding:12px 16px;background:linear-gradient(100deg,#7d0f14,#d7262b 60%,#f0473c)}
+.ovl.g .ovl-h{background:linear-gradient(100deg,#e9e8e4,#ffffff)}
+.ovl.g .ovl-h b,.ovl.g .ovl-h span{color:#111213}
+.ovl-h b{font-size:26px;font-weight:800;letter-spacing:-.01em;line-height:1}
+.ovl-h span{font-size:14px;font-weight:600;opacity:.9}
+.ovl-lts{display:flex;justify-content:center;gap:22px;padding:16px}
+.ovl-lts .lt{width:54px;height:54px;border-width:0;animation:ltin .5s cubic-bezier(.2,1.4,.4,1) both}
+.ovl-lts .lt i{bottom:-12px;width:30px;height:8px;margin-left:-15px}
+.ovl-why{list-style:none;margin:0;padding:6px 16px 14px;display:grid;gap:8px;border-top:1px solid #26292d}
+.ovl-why li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:start;font-size:14px;line-height:1.35}
+.ovl-why li>i{width:14px;height:20px;border-radius:2px;margin-top:2px}
+.ovl-why li>i.r{background:#d7262b}.ovl-why li>i.b{background:#2f74e0}.ovl-why li>i.y{background:#f2c230}
+.ovl-why b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#c9cbcf}
+@media(prefers-reduced-motion:reduce){.ovl,.ovk-lts i,.ovl-lts .lt{animation:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

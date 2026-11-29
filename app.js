@@ -951,6 +951,19 @@ function liveRank(k) {
   return S.lifters.filter(l => l.wc !== 'FC' && !l.absent && catKey(l) === k && ((l.flight || '1-1') === S.cur.flight || subtotal(l) > 0 || bombed(l))).map(l => ({ l, sub: bombed(l) ? 0 : subtotal(l), out: bombed(l), call: called(l) }))
     .sort((a, b) => (a.out - b.out) || b.sub - a.sub || (b.sub ? 0 : (b.call ?? 0) - (a.call ?? 0)) || (a.l.bw ?? 999) - (b.l.bw ?? 999) || (tDone(a.l) - tDone(b.l) || 0) || (a.l.lot ?? 999) - (b.l.lot ?? 999));
 }
+// significato dei cartellini per alzata (regolamento IPF 2.9): rosso = motivo 1, blu = motivo 2, giallo = motivo 3
+const CARDS = {
+  S: { r: 'Profondità insufficiente', b: 'Ginocchia non bloccate, doppio rimbalzo o discesa durante la risalita', y: 'Piedi mossi, segnali non rispettati, contatto degli assistenti o bilanciere lasciato cadere' },
+  B: { r: 'Bilanciere non portato al petto o gomiti non sotto le spalle', b: 'Discesa durante la spinta o braccia non distese', y: 'Segnali non rispettati, bilanciere affondato o posizione cambiata (testa, spalle, glutei, mani)' },
+  D: { r: 'Ginocchia non bloccate o spalle non indietro a fine alzata', b: 'Discesa del bilanciere o appoggio sulle cosce', y: 'Bilanciere abbassato prima del segnale, non accompagnato o piedi mossi' },
+};
+const CARDN = { r: 'rosso', b: 'blu', y: 'giallo' };
+// pannello in basso a destra con le luci e, se nulla, il motivo secondo il colore del cartellino
+function ovLights() {
+  if (!showOn()) return '';
+  const sh = S.show, l = findL(sh.id), age = Date.now() - sh.t, cards = [...new Set((sh.lights || []).filter(x => !x.v && x.c).map(x => x.c))];
+  return `<div class="ovl ${sh.good ? 'g' : 'n'}" style="animation-delay:-${age}ms"><div class="ovl-h"><b>${sh.good ? 'Valida' : 'Nulla'}</b><span>${esc(l ? l.name : '')} · ${esc(fmt(sh.w))} kg · ${LN[sh.L]} ${sh.n + 1}</span></div><div class="ovl-lts">${(sh.lights || []).map((x, i) => `<span class="lt ${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, i * 140 - age)}ms">${!x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>${cards.length ? `<ul class="ovl-why">${cards.map(c => `<li><i class="${c}"></i><span><b>Cartellino ${CARDN[c]}</b>${esc((CARDS[sh.L] || {})[c] || '')}</span></li>`).join('')}</ul>` : ''}</div>`;
+}
 function vOvClass() {
   const s = subject(); if (!s || s.l.wc === 'FC') return backLink();
   const k = catKey(s.l), L = s.L, all = liveRank(k);
@@ -972,9 +985,10 @@ function vOvClass() {
     const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}${up ? '<i>▲</i>' : ''}</span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
-    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span></li>${strip}`;
+    const age = showOn() ? Date.now() - S.show.t : 0, lts = me && showOn() && S.show.id === r.l.id ? `<span class="ovk-lts">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${Math.max(-age, 150 + i * 140 - age)}ms"></i>`).join('')}</span>` : '';
+    return `<li data-id="${r.l.id}" data-v="${esc(val)}" class="${me ? 'me' : ''} ${lts ? 'haslt' : ''} ${r.out || !r.sub ? 'dim' : ''}">${posHtml}<span class="ovk-n">${esc(r.l.name)}</span><span class="ovk-v ${r.out ? 'fc' : ''}">${val}</span>${lts}</li>${strip}`;
   }).join('');
-  return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>`;
+  return `${backLink()}<div class="ovk"><div class="ovk-title">${s.l.wc ? `<b>${esc(s.l.wc)}</b><span>${esc(s.l.div)}</span>` : `<b>${esc(s.l.div)}</b><span>tutte le categorie</span>`}</div><div class="ovk-sub">Classifica provvisoria</div><ol>${body}</ol></div>${ovLights()}`;
 }
 // animazioni dell'overlay top 10: chi sale o scende scorre al nuovo posto, chi entra arriva da sinistra, i chili cambiati lampeggiano
 function flipCapture() {
