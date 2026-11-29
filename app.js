@@ -980,19 +980,20 @@ function vOvClass0() {
   let rows = all.slice(0, 10);
   if (!rows.some(r => r.l.id === s.l.id)) { const me = all.find(r => r.l.id === s.l.id); if (me) rows = rows.slice(0, 9).concat(me); }
   // come nelle grafiche IPF: nella riga dell'atleta in pedana la posizione indica dove arriverebbe se il tentativo fosse valido
-  let projPos = null, up = false;
+  let projPos = null, dir = '–';
   if (!showOn() && s.w != null && !bombed(s.l)) {
     const p = subtotal(s.l) - best(s.l, L) + Math.max(best(s.l, L), +s.w);
     const ov = r => r.sub || r.call || 0; // chi non ha ancora alzato conta con il peso che chiamerà, come nella classifica provvisoria
     projPos = 1 + all.filter(r => r.l.id !== s.l.id && !r.out && (ov(r) > p || (ov(r) === p && (r.l.bw ?? 999) < (s.l.bw ?? 999)))).length;
     const now = all.findIndex(r => r.l.id === s.l.id) + 1;
-    up = !subtotal(s.l) || projPos < now;
+    // ▲ se con la valida sale (o se non ha ancora un'alzata valida), ▼ se scende, trattino se la posizione non cambia
+    dir = !subtotal(s.l) || projPos < now ? '▲' : projPos > now ? '▼' : '–';
   }
   const body = rows.map(r => {
     const me = r.l.id === s.l.id;
     // posizione provvisoria per tutti: chi non ha ancora un risultato è messo in base al peso che chiamerà
     const pos = r.out ? '' : all.indexOf(r) + 1;
-    const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}${up ? '<i>▲</i>' : ''}</span>` : `<span class="ovk-p">${pos}</span>`;
+    const posHtml = me && projPos ? `<span class="ovk-p proj">${projPos}<i class="${dir === '▲' ? 'up' : dir === '▼' ? 'dn' : 'eq'}">${dir}</i></span>` : `<span class="ovk-p">${pos}</span>`;
     const val = r.out ? 'Fuori classifica' : r.sub ? kg1(r.sub) : r.call != null ? kg1(r.call) : '';
     const strip = me ? `<div class="ovk-att" data-id="att-${r.l.id}">${s.l[L].filter(a => a.w != null).map((a, n) => `<span class="${a.r === true ? 'g' : a.r === false ? 'n' : 'c'}">${esc(kg1(a.w).replace(/,0$/, ''))}</span>`).join('')}</div>` : '';
     const age = showOn() ? Date.now() - S.show.t : 0, lts = me && ovkHold() && S.show.id === r.l.id ? `<span class="ovk-lts" style="animation-delay:-${age}ms">${(S.show.lights || []).map((x, i) => `<i class="${x.v ? 'w' : 'r'}" style="animation-delay:${1000 + i * 450 - age}ms, ${4600 - age}ms"></i>`).join('')}</span>` : '';
