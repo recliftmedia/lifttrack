@@ -684,6 +684,9 @@ input.brk-time{border:1px solid var(--grid);border-radius:10px;min-height:44px;w
 .pubb tr.cur td{background:color-mix(in srgb,#f2c230 22%,var(--card))}
 .pubb td .tries{display:block;margin:0}
 @media(max-width:600px){.pubb{min-width:720px}}
+
+.lcpick{cursor:pointer}
+.decl li{grid-template-columns:minmax(0,1fr) auto}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
