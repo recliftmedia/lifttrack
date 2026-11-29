@@ -833,6 +833,15 @@ header.top{position:sticky;top:0;z-index:45}
   .psec.jury{page:jury}
   .pt tr{break-inside:avoid}
 }
+.warnbar{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fff4d6;border:1px solid #f2c230;color:#5a4300;font-size:13.5px}
+.next li b.prop{font-style:italic;color:var(--mute);font-weight:600}
+
+th[data-sort]{cursor:pointer;position:relative;user-select:none}
+th[data-sort]:hover{background:color-mix(in srgb,#0a84ff 8%,var(--head,#f4f3ef))}
+.sth{display:inline}
+.sbtn{display:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:16px;height:16px;min-height:0!important;padding:0!important;border:0!important;border-radius:4px;background:var(--head,#f4f3ef)!important;color:#0a84ff;font-size:10px;line-height:16px;box-shadow:none!important;cursor:pointer}
+th[data-sort]:hover .sbtn,.sbtn.on{display:block}
+.sbtn.on{background:#0a84ff!important;color:#fff}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
