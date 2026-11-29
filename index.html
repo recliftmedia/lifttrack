@@ -750,6 +750,9 @@ button:not(:disabled):active{transform:scale(.97)}
 .r-gara .st-grid .btns{margin-left:0;flex-wrap:nowrap}
 .clk-reset{min-height:32px;padding:0 11px;border-radius:999px;background:#1f2124;border:1px solid #3a3d41;color:#f4f3ef;font-weight:600;font-size:13px;white-space:nowrap}
 @media(max-width:1250px){.r-gara .st-grid{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"who kg clk" "ctl ctl ctl"}.r-gara .st-grid .barfig{display:none}}
+.modal-c.sm{width:min(380px,100%)}
+.modal-f{display:flex;justify-content:flex-end;margin-top:16px}
+.modal-f .ap-btn{min-width:84px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
