@@ -31,6 +31,14 @@ create table if not exists public.votes (
   primary key (meet_id, seat)
 );
 
+-- Permessi di base sulle tabelle (i progetti Supabase recenti non li danno in automatico).
+-- Chi può fare cosa riga per riga lo decidono poi le regole RLS qui sotto.
+grant usage on schema public to anon, authenticated;
+grant select on public.meets, public.votes to anon, authenticated;
+grant insert, update, delete on public.meets to authenticated;
+grant select, insert, update, delete on public.meet_secrets to authenticated;
+grant insert, update, delete on public.votes to authenticated;
+
 alter table public.meets        enable row level security;
 alter table public.meet_secrets enable row level security;
 alter table public.votes        enable row level security;
