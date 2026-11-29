@@ -887,6 +887,18 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .ovk-att span.turn{animation:attturn 1s cubic-bezier(.4,0,.2,1) both}
 .ovk-att span.g.turn{--to:#2e9b4f}.ovk-att span.n.turn{--to:#d7262b}
 @keyframes attturn{from{background:#1f2a44}to{background:var(--to)}}
+
+/* overlay top 10: uscita ed entrata della riga evidenziata */
+.ovk li.me.leaving,.ovk li.me.leaving .ovk-n,.ovk li.me.leaving .ovk-v,.ovk li.me.leaving .ovk-p{animation-duration:1s;animation-timing-function:cubic-bezier(.4,0,.2,1);animation-fill-mode:both;animation-delay:inherit}
+.ovk li.me.entering,.ovk li.me.entering .ovk-n,.ovk li.me.entering .ovk-v,.ovk li.me.entering .ovk-p{animation-duration:1s;animation-timing-function:cubic-bezier(.4,0,.2,1);animation-fill-mode:both;animation-delay:inherit}
+.ovk li.me.leaving{animation-name:meout}.ovk li.me.leaving .ovk-n,.ovk li.me.leaving .ovk-p{animation-name:metxtout}.ovk li.me.leaving .ovk-v{animation-name:mevout}
+.ovk li.me.entering{animation-name:mein}.ovk li.me.entering .ovk-n,.ovk li.me.entering .ovk-p{animation-name:metxtin}.ovk li.me.entering .ovk-v{animation-name:mevin}
+@keyframes meout{from{width:calc(100% + 64px);background:#f4f3ef;border-top-color:#f4f3ef}to{width:100%;background:#111213;border-top-color:#26292d}}
+@keyframes mein{from{width:100%;background:#111213;border-top-color:#26292d}to{width:calc(100% + 64px);background:#f4f3ef;border-top-color:#f4f3ef}}
+@keyframes metxtout{from{color:#111213}to{color:#fff}}
+@keyframes metxtin{from{color:#fff}to{color:#111213}}
+@keyframes mevout{from{opacity:1}to{opacity:0}}
+@keyframes mevin{0%,40%{opacity:0}to{opacity:1}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
