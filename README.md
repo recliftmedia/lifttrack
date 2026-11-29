@@ -22,6 +22,13 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 - Punti IPF GL con i coefficienti IPF 2020, per classic ed equipped, powerlifting e solo panca.
 - Disegno del bilanciere con i dischi da caricare (bilanciere 20 kg + fermi 2,5 kg).
 
+## Funzioni della regia
+
+- Orologio del tentativo regolabile: clic sul tempo per scriverlo (es. `1:30`), oppure −10 s / +10 s.
+- Timer di pausa con nome (Pausa, Riscaldamento, Premiazioni…): tabellone, overlay, giudici e risultati mostrano il conto alla rovescia e cosa viene dopo.
+- Classifiche filtrabili: tutte, una sola categoria, miglior atleta (IPF Points) o squadre.
+- Classifica a squadre: punti per posizione in categoria configurabili fino a 50 posizioni (predefiniti IPF 12-9-8-7-6-5-4-3-2-1), separata per sesso o unica.
+
 ## Come è fatto
 
 Un sito statico senza passaggi di compilazione:

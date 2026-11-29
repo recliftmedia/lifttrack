@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
     res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${CACHE[mode]}, stale-while-revalidate=60`);
     res.status(200).json({
       id: m.id, slug: m.slug, t: Date.now(), mode,
-      state: { meet: state.meet, cur: state.cur, pub: mode, upd: state.upd },
+      state: { meet: state.meet, cur: state.cur, pub: mode, brk: state.brk, upd: state.upd },
       lifters: lifters.map(slim),
     });
   } catch (e) {

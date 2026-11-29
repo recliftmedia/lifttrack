@@ -25,7 +25,7 @@ const LOGO = '<img src="/recmeet-logo.png" alt="RecMeet" width="113" height="24"
 
 const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
 const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, lot: null, flight: 'A', team: '', rack: '', S: att3(), B: att3(), D: att3() }, o);
-const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'normal', upd: 0 });
+const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: 'A' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'normal', brk: { on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, upd: 0 });
 function sample(name) {
   const s = blank(name);
   s.meet = { name: name || 'Gara di esempio', date: '', place: '', events: 'SBD' };
@@ -38,7 +38,9 @@ function sample(name) {
 let session = null, meet = null, S = blank(), V = {}, ownerPin = null, channel = null;
 let stat = 'Collegamento…', statOk = false, hist = [], arm = null, lastShow = false, writing = false, dirty = false;
 let home = { tab: 'login', msg: '', ok: false, meets: null, busy: false, recovery: false };
-let jmsg = '', loadErr = '';
+let jmsg = '', loadErr = '', clkEdit = false, rf = 'all';
+const EYE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 
 const isOwner = () => !!(session && meet && session.user.id === meet.owner);
 const evs = () => S.meet.events === 'B' ? ['B'] : ['S', 'B', 'D'];
@@ -62,6 +64,16 @@ function nextBlock() { const b = evs().flatMap(L => flights().map(F => [L, F]));
 const remMs = () => Math.max(0, S.clock.run ? S.clock.end - Date.now() : S.clock.rem);
 const clk = r => { const s = Math.ceil(r / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const showOn = () => !!(S.show && Date.now() - S.show.t < 9000);
+// timer di pausa (tra le alzate, premiazioni…)
+const brk = () => Object.assign({ on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, S.brk || {});
+const brkMs = () => { const b = brk(); return Math.max(0, b.run ? b.end - Date.now() : b.rem); };
+const clkL = r => { const s = Math.ceil(r / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+// "1:30" = 1 min 30 s; un numero da solo vale secondi (orologio tentativo) o minuti (pausa)
+function parseDur(t, unit) { const m = String(t).trim().replace(/\s/g, '').match(/^(\d{1,3})(?:[:.,](\d{1,2}))?$/); if (!m) return null; return m[2] != null ? (+m[1] * 60 + +m[2]) * 1000 : +m[1] * unit; }
+const BRK_LABELS = ['Pausa', 'Riscaldamento', 'Premiazioni', 'Pausa pranzo', 'Pesata'];
+// punti squadra per posizione in categoria (predefiniti IPF)
+const DEF_PTS = [12, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
 const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'risultati', 'giudice'];
@@ -296,6 +308,15 @@ const ACT = {
   newpin: async () => { const p = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); const { error } = await sb.from('meet_secrets').update({ judge_pin: p }).eq('meet_id', meet.id); if (!error) { ownerPin = p; render(); } },
   vote: (v, b) => { const c = queue()[0]; if (!c) return; sendVote(R.seat, { k: key(c.l, S.cur.lift, c.n), v: +v, c: b.dataset.c || null }); },
   unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
+  cadj: v => { if (!isOwner()) return; const r = Math.max(0, remMs() + (+v) * 1000); S.clock = S.clock.run ? { run: true, end: Date.now() + r, rem: 0 } : { run: false, end: 0, rem: r }; save(); },
+  clkedit: () => { clkEdit = true; render(); const i = $('#clk-in'); if (i) { i.focus(); i.select(); } },
+  bstart: () => mutate(() => { const b = brk(); S.brk = Object.assign(b, { on: true, run: true, end: Date.now() + (b.rem || 600000) }); }),
+  btoggle: () => mutate(() => { const b = brk(); S.brk = b.run ? Object.assign(b, { run: false, rem: brkMs(), end: 0 }) : Object.assign(b, { run: true, end: Date.now() + brkMs() }); }),
+  bend: () => mutate(() => { S.brk = Object.assign(brk(), { on: false, run: false, end: 0 }); }),
+  bpreset: v => mutate(() => { const b = brk(), r = +v * 60000; S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }),
+  badj: v => mutate(() => { const b = brk(), r = Math.max(0, brkMs() + (+v) * 60000); S.brk = b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }),
+  tpreset: () => mutate(() => { S.meet.teamPts = DEF_PTS.slice(); }),
+  pweye: (v, b) => { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Nascondi password' : 'Mostra password'); b.innerHTML = show ? EYE_OFF : EYE; i.focus(); },
   pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
@@ -337,16 +358,16 @@ function shell(inner) {
 const emptyMeet = () => `<div class="card empty"><h2>Nessun atleta in gara</h2><p class="note">Aggiungi gli atleti o carica gli atleti di esempio per provare tutte le schermate.</p><div class="row" style="justify-content:center"><button class="primary" data-act="sample">Carica atleti di esempio</button><a href="${href('atleti')}"><button>Inserisci atleti</button></a></div></div>`;
 
 function vHome() {
-  if (home.recovery) return topbar() + `<main class="home"><h1>Nuova password</h1><form class="card auth" id="f-newpass"><label>Nuova password<input id="np" type="password" autocomplete="new-password" minlength="8" required></label><button class="primary">Salva password</button>${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}</form></main>`;
+  const msg = home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : '';
+  const pw = (id, ac) => `<span class="pw"><input id="${id}" type="password" autocomplete="${ac}" minlength="8" required><button type="button" class="eye" data-act="pweye" aria-label="Mostra password" aria-pressed="false">${EYE}</button></span>`;
+  const logo = '<picture><source srcset="/recmeet-logo.png" media="(prefers-color-scheme: dark)"><img class="auth-logo" src="/recmeet-logo-dark.png" alt="RecMeet" width="453" height="96"></picture>';
+  if (home.recovery) return `<main class="auth-page">${logo}<form class="auth" id="f-newpass"><label>Nuova password${pw('np', 'new-password')}</label><button class="primary">Salva password</button>${msg}</form></main>`;
   if (!session) {
     const login = home.tab === 'login';
-    return topbar() + `<main class="home"><div><h1>Le tue gare, dalla pedana alla diretta</h1><p class="lead">Regia, luci dei giudici dal telefono, tabellone, overlay per OBS e risultati live secondo il regolamento IPF.</p></div>
-    <form class="card auth" id="f-auth">
-    <label>Email<input id="em" type="email" autocomplete="email" required></label><label>Password<input id="pw" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" minlength="8" required></label>
-    <button class="primary" ${home.busy ? 'disabled' : ''}>${login ? 'Accedi' : 'Crea account'}</button>
-    ${home.msg ? `<p class="msg ${home.ok ? 'ok' : ''}">${esc(home.msg)}</p>` : ''}
-    <div class="alt">${login ? '<button type="button" class="link" data-act="forgot">Password dimenticata?</button><span>Non hai un account? <button type="button" class="link" data-act="hometab" data-v="signup">Registrati</button></span>' : '<span>Hai già un account? <button type="button" class="link" data-act="hometab" data-v="login">Torna all’accesso</button></span>'}</div></form>
-    <p class="note">Giudici, pubblico e OBS non hanno bisogno di un account: basta l’indirizzo della gara che trovi nella sezione Schermi.</p></main>`;
+    return `<main class="auth-page">${logo}<form class="auth" id="f-auth">
+    <label>Email<input id="em" type="email" autocomplete="email" required></label><label>Password${pw('pw', login ? 'current-password' : 'new-password')}</label>
+    <button class="primary" ${home.busy ? 'disabled' : ''}>${login ? 'Accedi' : 'Crea account'}</button>${msg}
+    <div class="alt">${login ? '<button type="button" class="link" data-act="forgot">Password dimenticata?</button><span>Non hai un account? <button type="button" class="link" data-act="hometab" data-v="signup">Registrati</button></span>' : '<span>Hai già un account? <button type="button" class="link" data-act="hometab" data-v="login">Torna all’accesso</button></span>'}</div></form></main>`;
   }
   const loadingM = home.meets == null; if (loadingM) loadMeets();
   const ms = home.meets || [];
@@ -361,26 +382,39 @@ async function loadMeets() {
   if (R.home) render();
 }
 
+function clockCtl() {
+  const r = remMs();
+  return `<div class="clockbox">${clkEdit ? `<input id="clk-in" class="clock-in" data-clkset="a" value="${clk(r)}" aria-label="Imposta l’orologio (m:ss)">` : `<button class="clock ${r <= 10000 && S.clock.run ? 'low' : ''}" data-clock data-act="clkedit" title="Clicca per impostare il tempo">${clk(r)}</button>`}<div class="adj"><button data-act="cadj" data-v="-10" aria-label="Togli 10 secondi">−10 s</button><button data-act="cadj" data-v="10" aria-label="Aggiungi 10 secondi">+10 s</button></div></div>`;
+}
+function brkPanel() {
+  const b = brk(), nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock();
+  return `<section class="ap-card brk ${b.on ? 'on' : ''}"><div class="ap-card-h"><h3>Timer di pausa</h3>${b.on ? `<span class="pill ${b.run ? 'live' : ''}">${b.run ? 'In corso' : 'In pausa'}</span>` : ''}</div>
+  <div class="brk-main"><input id="brk-label" data-brk="label" value="${esc(b.label)}" list="brk-labels" aria-label="Nome della pausa"><datalist id="brk-labels">${BRK_LABELS.map(x => `<option value="${x}">`).join('')}</datalist>
+  ${b.on ? `<div class="brk-time" data-brk-clock>${clkL(brkMs())}</div>` : `<input id="brk-dur" class="brk-time" data-clkset="b" value="${clkL(b.rem)}" aria-label="Durata (minuti o m:ss)">`}</div>
+  <div class="chipsel">${[5, 10, 15, 20, 30].map(m => `<button data-act="bpreset" data-v="${m}">${m} min</button>`).join('')}${b.on ? '<button data-act="badj" data-v="-1">−1 min</button><button data-act="badj" data-v="1">+1 min</button>' : ''}</div>
+  <div class="brk-btns">${b.on ? `<button class="ap-btn" data-act="btoggle">${b.run ? 'Ferma' : 'Riprendi'}</button><button class="ap-btn red" data-act="bend">Termina pausa</button>` : '<button class="ap-btn blue" data-act="bstart">Avvia pausa</button>'}</div>
+  <p class="note">${b.on ? 'Tabellone, overlay, giudici e risultati mostrano la pausa.' : 'Durante la pausa tabellone e overlay mostrano il conto alla rovescia'}${nb ? ` · a seguire ${LN[nb[0]]}, Flight ${esc(nb[1])}` : ''}.</p></section>`;
+}
 function vGara() {
   if (!S.lifters.length) return shell(emptyMeet());
-  const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0];
-  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">Flight ${esc(f)}</option>`).join('')}</select><span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
+  const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
+  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">Flight ${esc(f)}</option>`).join('')}</select>${b.on ? `<span class="pill live">${esc(b.label)} · <span data-brk-clock>${clkL(brkMs())}</span></span>` : ''}<span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
   let body;
   if (c) {
     const a = c.l[L], k = key(c.l, L, c.n);
     body = `<div class="who-row"><div><div class="nm">${esc(c.l.name || 'Senza nome')}</div><div class="meta">${esc(c.l.team)}${c.l.team ? ' · ' : ''}${esc(cat(c.l))} · Lotto ${esc(c.l.lot ?? '—')}${c.l.rack ? ' · Rack ' + esc(c.l.rack) : ''}</div></div><div class="kg"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${c.n + 1}° tentativo${c.auto ? ' · da confermare' : ''}</span></div></div>
     <div class="chips">${a.map((x, i) => chip(x, i === c.n)).join('')}</div>
     <div class="barfig">${platesSVG(c.w)}<p class="load">${esc(loadText(c.w))}</p></div>
-    <div class="ctl"><div style="display:flex;align-items:center;gap:10px">${lightsHTML(showOn() ? S.show.lights : null)}<span class="votes" title="Voti ricevuti dai giudici">${[1, 2, 3].map(i => `<i class="${V[i] && V[i].k === k ? 'in' : ''}"></i>`).join('')}</span></div><div class="clock" data-clock>${clk(remMs())}</div>
+    <div class="ctl"><div class="lightrow">${lightsHTML(showOn() ? S.show.lights : null)}<span class="votes" title="Voti ricevuti dai giudici">${[1, 2, 3].map(i => `<i class="${V[i] && V[i].k === k ? 'in' : ''}"></i>`).join('')}</span></div>${clockCtl()}
     <div class="btns"><button class="b-good" data-act="good">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad">Nulla<kbd>N</kbd></button><button data-act="clock">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button data-act="creset">1:00</button><button data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla</button></div></div>`;
   } else {
     const nb = nextBlock();
-    body = `<div class="done"><h2>${LN[L]} · Flight ${esc(F)} completato</h2>${nb ? `<button data-act="go" data-v="${nb[0]}|${esc(nb[1])}">Vai a ${LN[nb[0]]} · Flight ${esc(nb[1])}</button>` : `<p>Gara conclusa. Le classifiche sono definitive.</p><a href="${href('classifiche')}"><button>Vedi classifiche</button></a>`}<button data-act="undo" ${hist.length ? '' : 'disabled'} style="background:#1f2124;color:#f4f3ef">Annulla ultima azione</button></div>`;
+    body = `<div class="done"><h2>${LN[L]} · Flight ${esc(F)} completato</h2>${nb ? `<button data-act="go" data-v="${nb[0]}|${esc(nb[1])}">Vai a ${LN[nb[0]]} · Flight ${esc(nb[1])}</button>` : `<p>Gara conclusa. Le classifiche sono definitive.</p><a href="${href('classifiche')}"><button>Vedi classifiche</button></a>`}<button class="ghost" data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla ultima azione</button></div>`;
   }
-  const order = `<aside class="card next"><h3>Ordine di chiamata</h3>${q.length ? `<ol>${q.slice(0, 14).map((x, i) => `<li><span>${i + 1}</span><span>${esc(x.l.name || 'Senza nome')}<small>${x.n + 1}° tentativo · lotto ${esc(x.l.lot ?? '—')}</small></span><b>${esc(fmt(x.w))}${x.auto ? '?' : ''}</b></li>`).join('')}</ol>` : '<p class="note">Nessun tentativo in attesa in questo flight.</p>'}<p class="note">Il “?” indica un peso proposto in automatico, da confermare con l’atleta.</p></aside>`;
+  const order = `<section class="ap-card next"><div class="ap-card-h"><h3>Ordine di chiamata</h3><span class="note">${q.length} in attesa</span></div>${q.length ? `<ol>${q.slice(0, 12).map((x, i) => `<li><span>${i + 1}</span><span>${esc(x.l.name || 'Senza nome')}<small>${x.n + 1}° tentativo · lotto ${esc(x.l.lot ?? '—')}</small></span><b>${esc(fmt(x.w))}${x.auto ? '?' : ''}</b></li>`).join('')}</ol>` : '<p class="note">Nessun tentativo in attesa in questo flight.</p>'}<p class="note">“?” = peso proposto in automatico, da confermare con l’atleta.</p></section>`;
   const rows = S.lifters.filter(l => (l.flight || 'A') === F).sort((a, b) => (a.lot ?? 999) - (b.lot ?? 999));
-  const tbl = `<section class="card"><h3>Flight ${esc(F)} · ${LN[L]}</h3><div class="scroll"><table class="ft grid"><colgroup><col style="width:52px"><col style="width:17%"><col style="width:14%"><col style="width:58px"><col style="width:12%"><col style="width:12%"><col style="width:12%">${evs().map(() => '<col>').join('')}<col><col></colgroup><thead><tr><th class="n">Lotto</th><th>Atleta</th><th>Categoria</th><th class="n">PC</th><th>1°</th><th>2°</th><th>3°</th>${evs().map(x => `<th class="n">${LN[x]}</th>`).join('')}<th class="n">Totale</th><th class="n">GL</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td>${esc(cat(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${l[L].map((x, i) => { const prev = i ? l[L][i - 1] : null; const warn = prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}° tentativo"><button data-act="st" data-v="${l.id}|${L}|${i}" aria-label="Cambia esito">${x.r === true ? '✓' : x.r === false ? '✕' : '·'}</button></span></td>`; }).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div><p class="note">Correggi pesi ed esiti direttamente qui. Il pulsante accanto al peso passa da · a ✓ a ✕. Scorciatoie: G valida, N nulla, Spazio orologio, Z annulla.</p></section>`;
-  return shell(`<div class="gara"><section class="stage">${top}${body}</section>${order}</div>${tbl}`);
+  const tbl = `<section class="ap-card flt"><div class="ap-card-h"><h3>Flight ${esc(F)} · ${LN[L]}</h3><span class="note">G valida · N nulla · Spazio orologio · Z annulla</span></div><div class="scroll"><table class="ft grid"><colgroup><col style="width:56px"><col style="width:17%"><col style="width:14%"><col style="width:64px"><col style="width:12%"><col style="width:12%"><col style="width:12%">${evs().map(() => '<col>').join('')}<col><col style="width:96px"></colgroup><thead><tr><th class="n">Lotto</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th><th>1°</th><th>2°</th><th>3°</th>${evs().map(x => `<th class="n">${LN[x]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td>${esc(cat(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${l[L].map((x, i) => { const prev = i ? l[L][i - 1] : null; const warn = prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}° tentativo"><button data-act="st" data-v="${l.id}|${L}|${i}" aria-label="Cambia esito">${x.r === true ? '✓' : x.r === false ? '✕' : '·'}</button></span></td>`; }).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td></tr>`).join('')}</tbody></table></div><p class="note">Correggi pesi ed esiti direttamente qui: il pulsante accanto al peso passa da · a ✓ a ✕.</p></section>`;
+  return shell(`<div class="gara"><section class="stage">${top}${body}</section><div class="side">${brkPanel()}${order}</div></div>${tbl}`);
 }
 function vAtleti() {
   const ls = [...S.lifters].sort((a, b) => (a.flight || '').localeCompare(b.flight || '') || (a.lot ?? 999) - (b.lot ?? 999));
@@ -390,34 +424,89 @@ function vAtleti() {
   const ev = evs();
   const cols = ['19%', '5%', '4.5%', '8.5%', '7.5%', '5.5%', '4.5%', '4.5%', '13%', '7%', ...ev.map(() => (ev.length === 1 ? 10 : 5.2) + '%'), '6%'];
   return shell(`<div class="sh-head"><h3>Atleti iscritti <span class="cnt">${S.lifters.length}</span></h3><div class="tools"><button class="primary" data-act="add">+ Aggiungi atleta</button>${ls.length ? '' : '<button data-act="sample">Carica atleti di esempio</button>'}</div></div>
-  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Lotto <span class="help" tabindex="0" role="button" aria-label="Cosa significa lotto" data-tip="${tip}">?</span></th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">PC kg</th><th class="n">Cat.</th><th>Flight</th><th>Squadra</th><th>Rack</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => `<tr><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="n ro">${esc(wclass(l))}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team')}</td><td>${inp(l, 'rack')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Ancora nessun atleta.</p>'}
+  ${ls.length ? `<div class="scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup><thead><tr><th class="sl">Nome e cognome</th><th>Lotto <span class="help" tabindex="0" role="button" aria-label="Cosa significa lotto" data-tip="${tip}">?</span></th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW kg</th><th class="n">Cat.</th><th>Flight</th><th>Squadra</th><th>Rack</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${ls.map(l => `<tr><td class="sl">${inp(l, 'name')}</td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="n ro">${esc(wclass(l))}</td><td>${inp(l, 'flight')}</td><td>${inp(l, 'team')}</td><td>${inp(l, 'rack')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Ancora nessun atleta.</p>'}
   <details class="imp"><summary>Importa da foglio di calcolo</summary><p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; lotto; flight; squadra; apertura squat; apertura panca; apertura stacco.</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140"></textarea><div class="row"><button data-act="csv">Importa righe</button></div></details>`);
 }
+// categorie: sesso · classic/equipped · divisione · peso
+function groups() {
+  const G = new Map();
+  for (const l of S.lifters) { const k = [l.sex === 'F' ? 0 : 1, l.eq, DIVS.indexOf(l.div), parseFloat(wclass(l)) || 999, wclass(l).includes('+') ? 1 : 0].join('|'); if (!G.has(k)) G.set(k, { k, t: `${sexW(l.sex)} · ${l.eq === 'E' ? 'Equipped' : 'Classic'} · ${l.div} · ${wclass(l)} kg`, ls: [] }); G.get(k).ls.push(l); }
+  return [...G.values()].sort((A, B) => { const x = A.k.split('|'), y = B.k.split('|'); for (let i = 0; i < 5; i++) { const d = isNaN(x[i]) ? x[i].localeCompare(y[i]) : x[i] - y[i]; if (d) return d; } return 0; });
+}
+// classifica: totale, poi peso corporeo più basso, poi lotto
+const rankLs = ls => ls.slice().sort((a, b) => total(b) - total(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999));
+// classifica a squadre: ogni posizione in categoria vale i punti scelti in Impostazioni
+function teamRank(sx) {
+  const pts = teamPts(), T = new Map();
+  for (const g of groups()) {
+    let p = 0;
+    for (const l of rankLs(g.ls)) {
+      if (!total(l)) continue; p++;
+      if (sx && l.sex !== sx) continue;
+      const name = (l.team || '').trim(); if (!name) continue;
+      const e = T.get(name.toLowerCase()) || { t: name, pts: 0, pl: [], n: 0 };
+      e.pts += +pts[p - 1] || 0; e.pl[p] = (e.pl[p] || 0) + 1; e.n++;
+      T.set(name.toLowerCase(), e);
+    }
+  }
+  // a parità di punti conta chi ha più primi posti, poi più secondi, e così via
+  return [...T.values()].sort((a, b) => { if (b.pts !== a.pts) return b.pts - a.pts; for (let i = 1; i <= 50; i++) { const d = (b.pl[i] || 0) - (a.pl[i] || 0); if (d) return d; } return a.t.localeCompare(b.t); });
+}
+// a parità perfetta (stessi punti e stessi piazzamenti) le squadre condividono la posizione
+const teamSig = e => e.pts + '|' + Array.from({ length: 51 }, (_, i) => e.pl[i] || 0).join(',');
+const teamPos = (r, i) => { while (i > 0 && teamSig(r[i - 1]) === teamSig(r[i])) i--; return i + 1; };
+function teamHTML() {
+  const parts = S.meet.teamMode === 'all' ? [[null, 'Classifica a squadre']] : [['F', 'Classifica a squadre · Donne'], ['M', 'Classifica a squadre · Uomini']];
+  const pts = teamPts();
+  return parts.map(([sx, t]) => { const r = teamRank(sx); return `<section class="card"><h3>${t}</h3>${r.length ? `<table class="stack rt grid"><colgroup><col style="width:52px"><col><col style="width:110px"><col style="width:70px"><col style="width:70px"><col style="width:70px"><col style="width:110px"></colgroup><thead><tr><th class="n">Pos.</th><th>Squadra</th><th class="n">Punti</th><th class="n">1° posti</th><th class="n">2° posti</th><th class="n">3° posti</th><th class="n">Atleti a punti</th></tr></thead><tbody>${r.map((e, i) => `<tr><td class="n">${teamPos(r, i)}</td><td><b>${esc(e.t)}</b></td><td class="n tot">${esc(fmt(e.pts))}</td><td class="n">${e.pl[1] || 0}</td><td class="n">${e.pl[2] || 0}</td><td class="n">${e.pl[3] || 0}</td><td class="n">${e.n}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Nessuna squadra a punti: servono atleti con un totale valido e la squadra compilata.</p>'}</section>`; }).join('') + `<p class="note">Punti per posizione in categoria: ${pts.map((x, i) => `${i + 1}° ${fmt(x)}`).join(' · ')}. A parità conta il numero di primi posti, poi di secondi e così via. Puoi cambiarli in Impostazioni.</p>`;
+}
 function resultsHTML() {
-  const ev = evs(), G = new Map();
-  for (const l of S.lifters) { const k = [l.sex === 'F' ? 0 : 1, l.eq, DIVS.indexOf(l.div), parseFloat(wclass(l)) || 999, wclass(l).includes('+') ? 1 : 0].join('|'); if (!G.has(k)) G.set(k, { t: `${sexW(l.sex)} · ${l.eq === 'E' ? 'Equipped' : 'Classic'} · ${l.div} · ${wclass(l)} kg`, ls: [] }); G.get(k).ls.push(l); }
-  const keys = [...G.keys()].sort((a, b) => { const x = a.split('|'), y = b.split('|'); for (let i = 0; i < 5; i++) { const d = isNaN(x[i]) ? x[i].localeCompare(y[i]) : x[i] - y[i]; if (d) return d; } return 0; });
-  // classifica: totale, poi peso corporeo più basso, poi lotto
-  const rank = ls => ls.sort((a, b) => total(b) - total(a) || (a.bw ?? 999) - (b.bw ?? 999) || (a.lot ?? 999) - (b.lot ?? 999));
-  const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l)).sort((a, b) => gl(b) - gl(a)).slice(0, 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)} GL</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
+  const ev = evs(), G = groups();
   if (!S.lifters.length) return '<div class="card empty"><h2>Nessun risultato</h2><p class="note">I risultati compaiono qui appena iniziano le alzate.</p></div>';
-  return `${bl ? `<div class="bls">${bl}</div>` : ''}${keys.map(k => { const g = G.get(k); let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt grid"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:17%"><col style="width:64px">${ev.map(() => '<col>').join('')}<col style="width:9%"><col style="width:8%"></colgroup><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">PC</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">GL</th></tr></thead><tbody>${rank(g.ls).map(l => { const t = total(l); return `<tr><td class="n">${t ? ++p : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('')}<p class="note">Punti IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il lotto. Senza un’alzata valida in ogni prova il totale non è assegnato.</p>`;
+  if (rf.startsWith('c:') && !G.some(g => 'c:' + g.k === rf)) rf = 'all';
+  const filt = `<div class="rf"><label>Mostra<select id="rf" data-rf aria-label="Scegli la classifica"><option value="all" ${rf === 'all' ? 'selected' : ''}>Tutte le classifiche</option><option value="best" ${rf === 'best' ? 'selected' : ''}>Miglior atleta (IPF Points)</option><option value="teams" ${rf === 'teams' ? 'selected' : ''}>Classifica a squadre</option><optgroup label="Categorie">${G.map(g => `<option value="c:${g.k}" ${rf === 'c:' + g.k ? 'selected' : ''}>${esc(g.t)}</option>`).join('')}</optgroup></select></label></div>`;
+  const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l)).sort((a, b) => gl(b) - gl(a)).slice(0, rf === 'best' ? 20 : 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)}</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
+  const cats = G.filter(g => rf === 'all' || rf === 'c:' + g.k).map(g => { let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt grid"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:17%"><col style="width:64px">${ev.map(() => '<col>').join('')}<col style="width:9%"><col style="width:96px"></colgroup><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">BW</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rankLs(g.ls).map(l => { const t = total(l); return `<tr><td class="n">${t ? ++p : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('');
+  const note = '<p class="note">IPF Points: formula IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il lotto. Senza un’alzata valida in ogni prova il totale non è assegnato.</p>';
+  if (rf === 'best') return filt + (bl ? `<div class="bls">${bl}</div>` : '<p class="note">Nessun atleta ha ancora un totale valido.</p>') + note;
+  if (rf === 'teams') return filt + teamHTML();
+  if (rf !== 'all') return filt + cats + note;
+  return filt + (bl ? `<div class="bls">${bl}</div>` : '') + cats + note + teamHTML();
 }
 const vClass = () => shell(resultsHTML());
+const IC = {
+  cast: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M7 20.5h10"/><path d="M6 13.5h8"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="3"/><path d="M7 8.5h10M7 12h10M7 15.5h6"/></svg>',
+  key: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M2.5 13.5h19" stroke-dasharray="2 2"/><path d="M7 20.5h10"/></svg>',
+  screen: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="14" rx="2.5"/><path d="M9 21h6M12 17.5V21"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.8 5.7 3.8 9s-1.2 6.3-3.8 9c-2.6-2.7-3.8-5.7-3.8-9S9.4 5.7 12 3z"/></svg>',
+};
 function vSchermi() {
-  const C = [['tabellone', 'Tabellone', 'Pubblico e commentatori: atleta, peso, dischi, luci e orologio.'], ['overlay', 'Overlay OBS', 'Sorgente browser in OBS, 1920 × 1080, sfondo trasparente.'], ['overlay-verde', 'Overlay su verde', 'Per cattura finestra con chroma key.'], ['overlay-classifica', 'Overlay top 10', 'Classifica provvisoria della categoria dell’atleta in pedana. OBS, 1920 × 1080, trasparente.'], ['giudice/1', 'Giudice 1', 'Laterale sinistro, dal telefono, con PIN.'], ['giudice/2', 'Giudice 2', 'Centrale, dal telefono, con PIN.'], ['giudice/3', 'Giudice 3', 'Laterale destro, dal telefono, con PIN.'], ['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, aggiornate ogni pochi secondi.']];
-  return shell(`<div class="sh-head"><h3>Schermi</h3><div class="tools"><span class="note">PIN giudici</span><span class="pin">${esc(ownerPin || '······')}</span><button data-act="newpin">Nuovo PIN</button></div></div>
-  <table class="grid scr-t"><colgroup><col style="width:15%"><col style="width:33%"><col><col style="width:150px"></colgroup><thead><tr><th>Schermata</th><th>Uso</th><th>Indirizzo</th><th><span class="vh">Azioni</span></th></tr></thead><tbody>${C.map(([h, t, d]) => `<tr><td><b>${t}</b></td><td class="ro">${d}</td><td><input readonly value="${esc(full(h))}" aria-label="Indirizzo ${t}" onfocus="this.select()"></td><td class="acts"><div><button data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="lnk" href="${href(h)}">Apri</a></div></td></tr>`).join('')}</tbody></table>
-  <p class="note">I giudici inseriscono il PIN una volta sola sul telefono. Generane uno nuovo se pensi che lo conosca qualcun altro.</p>
-  <section class="card pubctl"><h3>Classifica pubblica (Risultati live)</h3><div class="seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale della regia, dei giudici e degli overlay: con molti spettatori la gara non rallenta. Se il traffico cresce, i telefoni del pubblico rallentano da soli. Usa Lento o Minimo solo se vuoi ridurre ancora il traffico.</p></section>`);
+  const G = [
+    ['Diretta e OBS', [['overlay', 'Overlay atleta', 'Fascia in basso su sfondo trasparente · Sorgente browser 1920 × 1080', IC.cast], ['overlay-classifica', 'Overlay top 10', 'Classifica provvisoria della categoria in pedana', IC.list], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde, per la cattura finestra con chroma key', IC.key]]],
+    ['Sala', [['tabellone', 'Tabellone', 'Pubblico, speaker e commentatori: atleta, peso, dischi, luci, orologio e pause', IC.screen]]],
+    ['Giudici', [['giudice/1', 'Giudice 1', 'Laterale sinistro · dal telefono, con PIN', IC.phone], ['giudice/2', 'Giudice 2', 'Centrale · dal telefono, con PIN', IC.phone], ['giudice/3', 'Giudice 3', 'Laterale destro · dal telefono, con PIN', IC.phone]]],
+    ['Pubblico', [['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, anche da telefono', IC.globe]]],
+  ];
+  return shell(`<div class="ap-page"><header class="ap-head"><h1>Schermi</h1><p>Ogni schermata ha il suo indirizzo. “Apri” la apre in una nuova finestra; “Copia” ti dà il link da incollare in OBS o da mandare.</p></header>
+  <div class="ap-pin"><div><span class="ap-k">PIN dei giudici</span><span class="pin">${esc(ownerPin || '······')}</span><span class="note">Lo inseriscono una volta sola sul telefono.</span></div><button class="ap-btn" data-act="newpin">Genera nuovo PIN</button></div>
+  ${G.map(([t, rows]) => `<h2 class="ap-sec">${t}</h2><ul class="ap-list">${rows.map(([h, ti, d, ic]) => `<li><span class="ap-ic">${ic}</span><div class="ap-tx"><b>${ti}</b><span>${d}</span><code>${esc(full(h))}</code></div><div class="ap-act"><button class="ap-btn" data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="ap-btn blue" href="${href(h)}" target="_blank" rel="noopener">Apri ↗</a></div></li>`).join('')}</ul>`).join('')}
+  <h2 class="ap-sec">Velocità della classifica pubblica</h2><div class="ap-list ap-pad"><div class="seg ap-seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale di regia, giudici e overlay. Con molto traffico i telefoni rallentano da soli; Lento e Minimo servono solo per ridurlo ancora.</p></div></div>`);
 }
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
   return shell(`<section class="card"><h3>Dati della gara</h3><div class="grid2">${f('name', 'Nome della gara')}${f('date', 'Data', 'date')}${f('place', 'Luogo')}<label>Specialità<select id="m-events" data-m="events"><option value="SBD" ${m.events !== 'B' ? 'selected' : ''}>Powerlifting (squat, panca, stacco)</option><option value="B" ${m.events === 'B' ? 'selected' : ''}>Solo panca</option></select></label></div><p class="note">Regolamento di riferimento: IPF/FIPL. Categorie di peso IPF (53 kg e 43 kg solo Sub-Junior e Junior), orologio da 1 minuto, decisione a maggioranza di 2 giudici su 3, bilanciere 20 kg con fermi da 2,5 kg.</p></section>
+  <section class="card"><h3>Classifica a squadre</h3><div class="grid2"><label>Classifiche<select id="m-teamMode" data-m="teamMode"><option value="sex" ${m.teamMode !== 'all' ? 'selected' : ''}>Separate: donne e uomini</option><option value="all" ${m.teamMode === 'all' ? 'selected' : ''}>Unica per tutti</option></select></label><label>Posizioni che danno punti (1–50)<input id="tp-len" data-tplen type="number" min="1" max="50" value="${teamPts().length}"></label></div>
+  <div class="tpts">${teamPts().map((x, i) => `<label><span>${i + 1}°</span><input id="tp-${i}" data-tp="${i}" inputmode="decimal" value="${esc(x)}" aria-label="Punti per il ${i + 1}° posto"></label>`).join('')}</div>
+  <div class="row"><button data-act="tpreset">Ripristina punteggio IPF (12-9-8-7-6-5-4-3-2-1)</button></div><p class="note">Ogni atleta porta alla sua squadra i punti della posizione raggiunta nella propria categoria (sesso, classic/equipped, divisione e peso). La squadra è quella scritta nella tabella Atleti.</p></section>
   <section class="card"><h3>Dati e backup</h3><div class="row" style="margin-top:0"><button data-act="exp">Copia backup della gara</button><button data-act="sample">Carica atleti di esempio</button><button class="danger ${arm === 'reset' ? 'arm' : ''}" data-act="reset">${arm === 'reset' ? 'Conferma: svuota tutto' : 'Svuota gara'}</button></div><p class="note">Per ripristinare un backup incollalo qui sotto.</p><textarea id="json" placeholder="Incolla qui il backup"></textarea><div class="row"><button data-act="imp">Ripristina backup</button><span id="jmsg" class="note"></span></div></section>
   <section class="card"><h3>Elimina gara</h3><p class="note">Cancella definitivamente la gara, i suoi atleti e i risultati. Non si può annullare.</p><button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina questa gara'}</button></section>`);
 }
+const nextLabel = () => { const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock(); return nb ? `${LN[nb[0]]} · Flight ${nb[1]}` : ''; };
 function vTab() {
+  const b = brk();
+  if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>${esc(b.label)}</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
   const s = subject(), q = queue(), L = S.cur.lift;
   return `${backLink()}<div class="tb">${banner()}<div class="tb-h" style="${showOn() ? 'margin-top:9vh' : ''}"><span>${esc(S.meet.name)}</span><span>${LN[L]} · Flight ${esc(S.cur.flight)}${s ? ` · ${s.n + 1}° giro` : ''}</span></div>
   ${s ? `<div class="tb-main"><div><div class="tb-nm">${esc(s.l.name)}</div><div class="tb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}</div><div class="chips big">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="tb-kg"><b>${esc(fmt(s.w))}</b><small>kg</small><span>${LN[s.L]} · ${s.n + 1}° tentativo</span></div></div>
@@ -426,6 +515,8 @@ function vTab() {
   <div class="tb-next"><span>Prossimi</span>${q.filter(x => x.l.id !== s.l.id).slice(0, 3).map(x => `<span><b>${esc(x.l.name)}</b> ${esc(fmt(x.w))} kg</span>`).join('') || '<span>—</span>'}</div>` : `<div class="tb-done">${S.lifters.length ? 'Pausa · in attesa del prossimo flight' : esc(S.meet.name)}</div>`}</div>`;
 }
 function vOverlay() {
+  const b = brk();
+  if (b.on) return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg brk-kg"><b data-brk-clock>${clkL(brkMs())}</b></div><div class="ltb-who"><div class="ltb-nm">${esc(b.label)}</div><div class="ltb-meta">${esc(S.meet.name)}${nextLabel() ? ' · a seguire ' + esc(nextLabel()) : ''}</div></div></div></div>`;
   const s = subject(); if (!s) return backLink();
   const parts = evs().filter(x => x !== s.L && best(s.l, x)).map(x => `${LN[x]} ${fmt(best(s.l, x))}`).join(' · ');
   return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
@@ -448,9 +539,10 @@ function vJudge(seat) {
     if (isOwner()) return `${backLink()}<div class="jd">${head}<p>Caricamento del PIN…</p></div>`;
     return `<div class="jd">${head}<form class="jpin" id="f-pin"><p>Inserisci il PIN dei giudici che ti ha dato l’organizzatore.</p><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required aria-label="PIN"><button>Entra</button>${jmsg ? `<p class="msg">${esc(jmsg)}</p>` : ''}</form></div>`;
   }
-  const c = queue()[0];
+  const c = queue()[0], b = brk();
   let body = '<p>In attesa del prossimo atleta.</p>';
-  if (c && c.w != null) {
+  if (b.on) body = `<div class="jd-brk"><span>${esc(b.label)}</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
+  else if (c && c.w != null) {
     const k = key(c.l, S.cur.lift, c.n), mine = V[seat] && V[seat].k === k ? V[seat] : null;
     body = `<div class="jd-who">${esc(c.l.name)} · ${esc(fmt(c.w))} kg<small>${LN[S.cur.lift]} · ${c.n + 1}° tentativo · lotto ${esc(c.l.lot ?? '—')}</small></div>${mine ? `<div class="jd-sent ${mine.v ? 'g' : 'n'}">Voto inviato: ${mine.v ? 'Valida' : 'Nulla'}<button data-act="unvote">Cambia voto</button></div>` : `<button class="jd-good" data-act="vote" data-v="1">VALIDA</button><div class="jd-bad"><button data-act="vote" data-v="0" data-c="r">Nulla<span style="background:#fff"></span></button><button data-act="vote" data-v="0" data-c="b">Nulla<span style="background:#2f74e0"></span></button><button data-act="vote" data-v="0" data-c="y">Nulla<span style="background:#f2c230"></span></button></div><p class="note" style="margin:0">I tre pulsanti rossi indicano anche il cartellino: rosso, blu o giallo.</p>`}`;
   }
@@ -464,7 +556,7 @@ function pubStatus() {
   const t = pub.err ? 'Collegamento lento: riprovo tra poco' + (at ? ` · ultimo aggiornamento ${at}` : '') : (at ? `Aggiornato alle ${at}` : '') + (slow ? ' · aggiornamenti rallentati per il molto pubblico' : '');
   return t ? `<p class="pub-st ${pub.err || slow ? 'slow' : ''}">${esc(t)}</p>` : '';
 }
-const vPub = () => { const c = queue()[0]; return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}${pubStatus()}</header><main class="wrap">${resultsHTML()}</main>`; };
+const vPub = () => { const c = queue()[0], b = brk(); return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${b.on ? `<span class="live">${esc(b.label)} · si riprende tra <span data-brk-clock>${clkL(brkMs())}</span></span>` : c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}${pubStatus()}</header><main class="wrap">${resultsHTML()}</main>`; };
 const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><p class="lead">${session ? 'Questa gara appartiene a un altro account.' : 'Per gestire la gara accedi con l’account dell’organizzatore.'}</p><div class="row">${session ? '' : '<a href="/"><button class="primary">Accedi</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
 
 function render() {
@@ -501,6 +593,12 @@ document.addEventListener('change', e => {
   else if (d.o) { const [id, L] = d.o.split('|'); mutate(() => { const l = findL(id); if (l && l[L][0].r == null) l[L][0].w = num(t.value); }); }
   else if (d.m) { mutate(() => { S.meet[d.m] = t.value; if (d.m === 'events') S.cur.lift = t.value === 'B' ? 'B' : 'S'; }); }
   else if (t.id === 'sel-flight') mutate(() => { S.cur.flight = t.value; });
+  else if (d.rf !== undefined && t.id === 'rf') { rf = t.value; render(); }
+  else if (d.tp !== undefined) { const v = num(t.value); mutate(() => { const a = teamPts().slice(); a[+d.tp] = v == null ? 0 : v; S.meet.teamPts = a; }); }
+  else if (d.tplen !== undefined) { const n = Math.max(1, Math.min(50, Math.round(num(t.value) || 1))); mutate(() => { const a = teamPts().slice(0, n); while (a.length < n) a.push(0); S.meet.teamPts = a; }); }
+  else if (d.brk === 'label') mutate(() => { S.brk = Object.assign(brk(), { label: t.value.trim() || 'Pausa' }); });
+  else if (d.clkset === 'a') { const r = parseDur(t.value, 1000); clkEdit = false; if (r != null && isOwner()) { S.clock = S.clock.run ? { run: true, end: Date.now() + r, rem: 0 } : { run: false, end: 0, rem: r }; save(); } else render(); }
+  else if (d.clkset === 'b') { const r = parseDur(t.value, 60000); if (r != null) mutate(() => { const b = brk(); S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }); else render(); }
 });
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -535,6 +633,7 @@ document.addEventListener('submit', async e => {
   }
 });
 document.addEventListener('keydown', e => {
+  if (e.target.id === 'clk-in' || e.target.id === 'brk-dur') { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { clkEdit = false; render(); } return; }
   if (!meet || R.home) return;
   if (e.key === 'Escape' && !REGIA.includes(R.v) && isOwner()) { nav(href('gara')); return; }
   if (R.v !== 'gara' || !isOwner() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -542,10 +641,11 @@ document.addEventListener('keydown', e => {
   if (k === 'g') ACT.good(); else if (k === 'n') ACT.bad(); else if (k === 'z') ACT.undo(); else if (k === ' ') { e.preventDefault(); ACT.clock(); }
 });
 addEventListener('popstate', onRoute);
+document.addEventListener('focusout', e => { if (e.target.id === 'clk-in') setTimeout(() => { if (clkEdit) { clkEdit = false; render(); } }, 0); });
 let mvT; addEventListener('mousemove', () => { document.documentElement.classList.add('mv'); clearTimeout(mvT); mvT = setTimeout(() => document.documentElement.classList.remove('mv'), 2500); });
 setInterval(() => {
   const r = remMs();
-  document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); });
+  document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = clk(r); e.classList.toggle('low', r <= 10000 && S.clock.run); }); const br = brkMs(); document.querySelectorAll('[data-brk-clock]').forEach(e => { e.textContent = clkL(br); });
   const v = showOn(); if (v !== lastShow) { lastShow = v; render(); }
 }, 250);
 
