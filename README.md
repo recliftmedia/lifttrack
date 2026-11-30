@@ -63,7 +63,9 @@ La regia invia solo le differenze rispetto all'ultimo salvataggio. Il tempo real
 
 Rallentamento automatico:
 
-1. La regia sceglie la velocità in **Schermi → Classifica pubblica**: Normale (5 s), Lento (30 s), Minimo (2 min). La stessa scelta allunga anche la cache su Vercel.
+La funzione ricorda gli atleti già letti e a ogni giro chiede a Supabase solo le righe cambiate (più un margine di 15 secondi, e una rilettura completa ogni 5 minuti): tra un'alzata e l'altra il traffico verso Supabase è quasi zero.
+
+1. La regia sceglie la velocità in **Schermi → Classifica pubblica**: Normale (10 s), Lento (30 s), Minimo (2 min). La stessa scelta allunga anche la cache su Vercel.
 2. Se una risposta è lenta o fallisce, ogni spettatore raddoppia da solo l'intervallo (fino a 12 volte, massimo 2 minuti) e lo riaccorcia gradualmente quando tutto torna normale.
 3. Un margine casuale del ±20% evita che tutti i telefoni chiedano nello stesso istante; con la pagina nascosta non chiede nulla.
 

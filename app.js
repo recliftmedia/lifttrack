@@ -312,11 +312,11 @@ setInterval(() => { if (meet && !live && !pub.on && !document.hidden) resync(); 
 
 /* ---------- classifica pubblica: corsia separata dallo staff ----------
    Il pubblico chiede la classifica a /api/classifica, che risponde dalla cache di Vercel.
-   Intervallo scelto dalla regia (Normale 5 s, Lento 30 s, Minimo 2 min). Se le risposte
+   Intervallo scelto dalla regia (Normale 10 s, Lento 30 s, Minimo 2 min). Se le risposte
    rallentano o falliscono, ogni spettatore allunga da solo l'intervallo (fino a 12 volte,
    massimo 2 minuti) e lo riaccorcia piano piano quando tutto torna normale. Un margine
    casuale del ±20% evita che tutti i telefoni chiedano nello stesso istante. */
-const PUB = { normal: { ms: 5000, t: 'Normale', d: 'aggiornamento ogni 5 secondi' }, slow: { ms: 30000, t: 'Lento', d: 'ogni 30 secondi' }, min: { ms: 120000, t: 'Minimo', d: 'ogni 2 minuti' } };
+const PUB = { normal: { ms: 10000, t: 'Normale', d: 'aggiornamento ogni 10 secondi' }, slow: { ms: 30000, t: 'Lento', d: 'ogni 30 secondi' }, min: { ms: 120000, t: 'Minimo', d: 'ogni 2 minuti' } };
 const pubMode = () => PUB[S.pub] ? S.pub : 'normal';
 let pub = { on: false, slug: '', timer: 0, busy: false, mult: 1, at: 0, err: false };
 function pubStart(slug) { pubStop(); pub = { on: true, slug, timer: 0, busy: false, mult: 1, at: 0, err: false }; pubFetch(); }
@@ -819,7 +819,7 @@ function vAtleti() {
   const inp = (l, f, extra = '') => `<input id="f-${l.id}-${f}" data-f="${l.id}|${f}" value="${esc(l[f] ?? '')}" ${f === 'bw' || f === 'lot' ? 'inputmode="decimal" class="r"' : ''} aria-label="${f}" ${extra}>`;
   const sel = (l, f, opts) => `<select id="f-${l.id}-${f}" data-f="${l.id}|${f}" aria-label="${f}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${(l[f] ?? '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const help = t => `<span class="help" tabindex="0" role="button" aria-label="Spiegazione" data-tip="${t}">?</span>`;
-  const tipLot = 'Il cartellino è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il cartellino più basso. In RecMeet serve anche come ultimo spareggio in classifica, dopo il totale e il peso corporeo.';
+  const tipLot = 'Il cartellino è il numero sorteggiato per ogni atleta prima della gara. Quando due atleti chiedono lo stesso peso, alza prima chi ha il cartellino più basso. In classifica non decide: a parità di totale e peso corporeo vince chi ha chiuso il totale per primo (regolamento IPF 2026).';
   const tipCat = 'Categoria di peso scelta all’iscrizione: non cambia da sola col peso corporeo. Se alla pesata l’atleta non rientra, scegli FC: gareggia ma resta fuori classifica e non porta punti alla squadra. Il bordo giallo segnala un peso fuori dai limiti.';
   const tipAw = 'Categorie in cui l’atleta viene premiato. Quella di iscrizione (divisione e peso) c’è sempre; puoi aggiungere la stessa categoria di peso in un’altra divisione (es. un Junior anche nell’Open) o un’assoluta per IPF Points (es. Assoluta Junior). I punti squadra contano solo la categoria di iscrizione.';
   const teams = [...new Set(S.lifters.map(l => (l.team || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -858,7 +858,7 @@ function groups() {
   }
   return [...G.values()].sort((A, B) => { const x = A.k.split('|'), y = B.k.split('|'); for (let i = 0; i < 5; i++) { const d = isNaN(x[i]) ? x[i].localeCompare(y[i]) : x[i] - y[i]; if (d) return d; } return 0; });
 }
-// classifica: totale, poi peso corporeo più basso, poi cartellino
+// classifica: totale, poi peso corporeo più basso, poi chi ha chiuso il totale per primo (cartellino solo come riserva)
 // quando l'atleta ha raggiunto il suo risultato: l'ora dell'ultima delle sue migliori alzate (IPF: a parità di totale e peso vince chi l'ha fatto per primo)
 const tDone = l => { let t = 0; for (const L of evs()) { const b = best(l, L); if (!b) continue; const x = l[L].filter(a => a.r === true && +a.w === b).map(a => a.t || Infinity); t = Math.max(t, Math.min(...x)); } return t || Infinity; };
 const rankLs = (ls, abs) => ls.slice().sort((a, b) => (abs ? gl(b) - gl(a) : 0) || total(b) - total(a) || (a.bw ?? 999) - (b.bw ?? 999) || (tDone(a) - tDone(b) || 0) || (a.lot ?? 999) - (b.lot ?? 999));
@@ -898,7 +898,7 @@ function resultsHTML() {
   const filt = `<div class="rf"><label>Mostra<select id="rf" data-rf aria-label="Scegli la classifica"><option value="all" ${rf === 'all' ? 'selected' : ''}>Tutte le classifiche</option><option value="best" ${rf === 'best' ? 'selected' : ''}>Miglior atleta (IPF Points)</option><option value="teams" ${rf === 'teams' ? 'selected' : ''}>Classifica a squadre</option><optgroup label="Categorie">${G.map(g => `<option value="c:${g.k}" ${rf === 'c:' + g.k ? 'selected' : ''}>${esc(g.t)}</option>`).join('')}</optgroup></select></label></div>`;
   const bl = ['F', 'M'].map(sx => ['C', 'E'].map(eq => { const t = S.lifters.filter(l => l.sex === sx && l.eq === eq && total(l) && !unranked(l) && !l.absent).sort((a, b) => gl(b) - gl(a)).slice(0, rf === 'best' ? 20 : 5); return t.length ? `<div class="card bl"><h3>Miglior atleta · ${sexW(sx)} ${eq === 'E' ? 'Equipped' : 'Classic'}</h3><ol>${t.map(l => `<li><span>${esc(l.name)}</span><b>${gl(l).toFixed(2)}</b></li>`).join('')}</ol></div>` : ''; }).join('')).join('');
   const cats = G.filter(g => rf === 'all' || rf === 'c:' + g.k).map(g => { let p = 0; return `<section class="card"><h3>${esc(g.t)}</h3><table class="stack rt grid"><colgroup><col style="width:52px"><col style="width:22%"><col style="width:17%"><col style="width:64px">${ev.map(() => '<col>').join('')}<col style="width:9%"><col style="width:96px"></colgroup><thead><tr><th class="n">Pos.</th><th>Atleta</th><th>Squadra</th><th class="n">BW</th>${ev.map(L => `<th class="n">${LN[L]}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th></tr></thead><tbody>${rankLs(g.ls, g.abs).map(l => { const t = total(l); return `<tr><td class="n">${t && !g.un ? ++p : g.un && l.wc === 'FC' ? 'FC' : '—'}</td><td>${esc(l.name)}</td><td>${esc(l.team)}</td><td class="n">${esc(fmt(l.bw))}</td>${ev.map(L => `<td class="n"><b>${best(l, L) ? esc(fmt(best(l, L))) : '—'}</b><span class="tries">${l[L].map(a => a.w == null || a.r == null ? '' : a.r ? esc(fmt(a.w)) : `<s>${esc(fmt(a.w))}</s>`).filter(Boolean).join(' ')}</span></td>`).join('')}<td class="n tot">${t ? esc(fmt(t)) : '—'}</td><td class="n">${t ? gl(l).toFixed(2) : '—'}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('');
-  const note = '<p class="note">IPF Points: formula IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi il cartellino. Senza un’alzata valida in ogni prova il totale non è assegnato. Gli atleti fuori classifica (FC) gareggiano ma non hanno posizione, non entrano nel miglior atleta e non portano punti alla squadra.</p>';
+  const note = '<p class="note">IPF Points: formula IPF GL (coefficienti IPF 2020). Classifica per totale; a parità vince il peso corporeo più basso, poi chi ha chiuso il totale per primo (regolamento IPF 2026). Senza un’alzata valida in ogni prova il totale non è assegnato. Gli atleti fuori classifica (FC) gareggiano ma non hanno posizione, non entrano nel miglior atleta e non portano punti alla squadra.</p>';
   if (rf === 'best') return filt + (bl ? `<div class="bls">${bl}</div>` : '<p class="note">Nessun atleta ha ancora un totale valido.</p>') + note;
   if (rf === 'teams') return filt + teamHTML();
   if (rf !== 'all') return filt + cats + note;
