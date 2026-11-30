@@ -1000,11 +1000,11 @@ function vTab() {
     <div class="tbx-kg"><span>${LN[s.L]} ${s.n + 1}:</span><b>${esc(fmt(s.w))}</b><small>kg</small></div>
     <div class="tbx-meta">${esc(s.l.team || '')}</div>
     <div class="tbx-meta">${esc(cat(s.l))}</div>
+    <div class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</div>
   </div><div class="tbx-load">
     <div class="tbx-lh"><small>${esc(s.l.name)}</small><span>${LN[s.L]}</span><b>${esc(fmt(s.w))} kg</b><em>Bilanciere e fermi 25</em></div>
     <div class="tbx-bar">${plateSide(s.w) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
   </div></section>
-  <section class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</section>
   <section class="tbx-low"><div class="tbx-clk ${S.clock.run ? 'run' : ''}" data-clock>${clk(remMs())}</div><div class="tbx-lts">${lts.map(light).join('')}</div></section></div>`;
 }
 // overlay atleta (stile Sheffield): nome e categoria sopra; sotto icona, i tre tentativi dell'alzata, i migliori di S/P/St
