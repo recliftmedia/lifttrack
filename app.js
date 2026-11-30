@@ -1366,7 +1366,14 @@ const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><
   <form class="card auth" id="f-staff"><h3 style="margin:0">Entra come staff</h3><label>Il tuo nome e ruolo<input id="sf-n" required maxlength="60" autocomplete="name" value="${esc(staffF.name || '')}" placeholder="Marco · Meet Director"></label><label>PIN staff<input id="sf-p" required inputmode="numeric" autocomplete="off" maxlength="8" pattern="\\d{8}" placeholder="8 cifre"></label><button class="primary" ${staffF.busy ? 'disabled' : ''}>Entra nella regia</button>${staffF.msg ? `<p class="msg">${esc(staffF.msg)}</p>` : ''}</form>
   <div class="row">${session && !isAnon() ? '' : '<a href="/"><button>Accedi come organizzatore</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
 
+// se si preme un pulsante mentre un campo appena modificato perde il fuoco, il ridisegno aspetta il rilascio:
+// altrimenti il pulsante viene sostituito a metà clic e il clic va perso (es. "Togli" subito dopo aver scritto)
+let ptrDown = false, renderLater = false;
+addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button,[data-act]')) ptrDown = true; }, true);
+const ptrUp = () => { if (!ptrDown) return; setTimeout(() => { ptrDown = false; if (renderLater) { renderLater = false; render(); } }, 0); };
+addEventListener('pointerup', ptrUp, true); addEventListener('pointercancel', ptrUp, true);
 function render() {
+  if (ptrDown) { renderLater = true; return; }
   if (S.cur && !/^\d+-\d+$/.test(S.cur.flight || '')) S.cur.flight = migFl(S.cur.flight);
   const a = document.activeElement, id = a && a.id && a.type !== 'file' && $('#app').contains(a) ? a.id : null, val = id ? a.value : null;
   let ss = null; try { ss = id ? a.selectionStart : null; } catch (e) {}
@@ -1395,7 +1402,7 @@ document.addEventListener('click', e => {
   const th = !e.target.closest('[data-act], .help, input, select') && e.target.closest('th[data-sort]');
   if (th) { ACT.sort(th.dataset.sort); return; }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled) { const f = ACT[b.dataset.act]; if (f) f(b.dataset.v, b, e); if (arm && !['del', 'reset', 'delmeet'].includes(b.dataset.act)) { arm = null; render(); } return; }
+  if (b && !b.disabled) { const f = ACT[b.dataset.act]; if (f) f(b.dataset.v, b, e); if (arm && !['del', 'reset', 'delmeet', 'ttdel', 'staffdel', 'staffleave'].includes(b.dataset.act)) { arm = null; render(); } return; }
   const a = e.target.closest('a[href^="/"]');
   if (a && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); nav(a.getAttribute('href')); }
 });
