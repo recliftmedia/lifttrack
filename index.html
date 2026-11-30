@@ -877,6 +877,9 @@ button:not(:disabled):active{transform:scale(.97)}
 
 /* menu sempre in alto */
 header.top{position:sticky;top:0;z-index:45}
+/* gara: il pannello con atleta, bilanciere, timer e pulsanti resta sempre in alto mentre si scorre */
+.r-gara .stage{position:sticky;top:54px;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.18),0 -14px 0 6px var(--bg)}
+@media(max-height:620px){.r-gara .stage{position:relative;top:auto}}
 .r-gara .side{top:58px}
 /* giudici */
 .jd header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
