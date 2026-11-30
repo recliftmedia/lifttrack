@@ -995,6 +995,20 @@ header.top{position:sticky;top:0;z-index:45}
 .jt .w{height:26px;line-height:26px;padding:0 3px;font-size:11.5px}
 @page{size:A4;margin:12mm}
 @page jury{size:A4 landscape;margin:8mm}
+@page cart{size:A4 landscape;margin:6mm}
+/* cartellini dei tentativi: bianchi, da stampare e tagliare */
+.ck-ctl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 12px}
+.psec.cart{page:cart;background:#fff;color:#111}
+.ck-g{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;border-top:1px dashed #b5b5b5;border-left:1px dashed #b5b5b5;aspect-ratio:285/198;font-family:var(--f)}
+.ck{border-right:1px dashed #b5b5b5;border-bottom:1px dashed #b5b5b5;padding:3.2% 4% 3%;display:grid;grid-template-rows:auto 1fr auto auto;gap:4%;min-height:0;container-type:inline-size}
+.ck-n{display:flex;align-items:baseline;gap:6px;font-size:3.6cqw}.ck-n span{font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.ck-n b{flex:1;border-bottom:1.2px solid #111;min-height:1.2em;font-size:1.4em;line-height:1;padding-left:4px}
+.ck-m{display:grid;grid-template-columns:30% 1fr 22%;align-items:center;gap:4%}
+.ck-m img{width:100%;height:auto;display:block}
+.ck-l{display:grid;gap:3px}.ck-l span{display:flex;align-items:center;gap:8px;font-size:5.4cqw;font-weight:500}.ck-l i{width:6.4cqw;height:6.4cqw;border:1.4px solid #111;border-radius:3px;flex:none}
+.ck-lot{display:grid;justify-items:center;gap:2px}.ck-lot small{font-size:3.2cqw;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:#444}.ck-lot i{display:grid;place-items:center;width:100%;aspect-ratio:1.35;border:1.4px solid #111;border-radius:6px;font-style:normal;font-weight:800;font-size:8cqw}
+.ck-a{display:grid;grid-template-columns:1fr 1fr 1fr 4% 1fr 1fr;gap:2.2%}.ck-a span{display:grid;justify-items:center;gap:2px;font-size:3.6cqw;font-weight:800}.ck-a i{width:100%;aspect-ratio:1.45;border:1.4px solid #111;border-radius:6px}
+.ck-a span:nth-child(n+5) i{border-color:#d7262b;border-width:1.6px}.ck-a span:nth-child(n+5){color:#d7262b}
+.ck-f{display:grid;grid-template-columns:1fr 1.5fr;gap:5%;font-size:4.2cqw}.ck-f span{display:flex;align-items:baseline;gap:6px;white-space:nowrap}.ck-f b{flex:1;border-bottom:1.2px solid #111;min-height:1.1em;font-weight:800;padding-left:4px}
 /* organizzazione staff */
 .org-t{min-width:720px}.org-t th,.org-t td{vertical-align:middle}
 .org-t .org-g th{background:var(--head);text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc);padding:10px 10px 6px}

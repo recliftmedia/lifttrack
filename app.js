@@ -495,6 +495,7 @@ const ACT = {
   vote: (v, b) => { const c = queue()[0]; if (!c || seatBusy()) return; sendVote(R.seat, { k: key(c.l, S.cur.lift, c.n), v: +v, c: b.dataset.c || null }); },
   unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
   pdoc: v => { pr.doc = v; render(); },
+  cartmode: v => { pr.cart = v; render(); },
   print: () => window.print(),
   sort: v => { const [t, k] = v.split('|'), o = srt[t]; if (o.k !== k) { o.k = k; o.d = 1; } else if (o.d > 0) o.d = -1; else { o.k = ''; o.d = 1; } render(); },
   jout: () => { jLogout(R.seat); jmsg = ''; render(); },
@@ -837,13 +838,24 @@ function vControlli() {
   <p class="note">Le spunte sono le stesse della tabella Atleti (tessera e certificato) e finiscono nei fogli da stampare. Per l’IPF il controllo dell’attrezzatura si fa prima della gara, fino a 30 minuti dall’inizio della categoria, con almeno due arbitri (3.12).</p>`);
 }
 /* ---------- stampe (PDF dal browser) ---------- */
-let pr = { doc: 'gruppi', sess: '' };
-const PDOCS = [['gruppi', 'Gruppi e orari', 'Da appendere: atleti per sessione e flight, con pesata e inizio gara'], ['checkin', 'Check-in', 'Tessera, documento, data di nascita ed età, liberatoria'], ['attrezzatura', 'Controllo attrezzatura', 'Con note e firma dell’atleta'], ['giuria', 'Foglio di gara', 'Per giuria e segreteria: tentativi da scrivere a penna, un foglio per flight']];
+let pr = { doc: 'gruppi', sess: '', cart: 'blank', pages: 2 };
+const PDOCS = [['gruppi', 'Gruppi e orari', 'Da appendere: atleti per sessione e flight, con pesata e inizio gara'], ['checkin', 'Check-in', 'Tessera, documento, data di nascita ed età, liberatoria'], ['attrezzatura', 'Controllo attrezzatura', 'Con note e firma dell’atleta'], ['giuria', 'Foglio di gara', 'Per giuria e segreteria: tentativi da scrivere a penna, un foglio per flight'], ['cartellini', 'Cartellini tentativi', 'Bigliettini per le chiamate dei pesi, 9 per foglio A4 orizzontale, da tagliare']];
 function printDoc() {
   const ss = sessions().filter(n => !pr.sess || n === +pr.sess), M = S.meet, plat = M.platform || '';
   const head = (n, t) => { const i = sessInfo(n); return `<div class="ph"><h1>${esc(M.name)}</h1><h2>${esc(sessTitle(n))} — ${t}</h2><p>${esc([dIt(i.date), M.place, plat && 'Pedana ' + plat, i.weigh && 'Pesata ' + i.weigh, i.start && 'Inizio gara ' + i.start].filter(Boolean).join(' · '))}</p></div>`; };
   const inS = n => S.lifters.filter(l => flParts(l.flight)[0] === n && !l.absent);
   const ok = v => v ? '✓' : '';
+  if (pr.doc === 'cartellini') {
+    // bigliettini per le chiamate: nome, alzata, cartellino, i cinque riquadri (1, 2, 3 e i due cambi del terzo stacco), categoria e firma
+    const box = (l, i) => `<div class="ck"><div class="ck-n"><span>Cognome, nome</span><b>${l ? esc(l.name || '') : ''}</b></div>
+      <div class="ck-m"><img src="/recmeet-logo-dark.png" alt="RecMeet"><div class="ck-l">${['Squat', 'Panca', 'Stacco'].map(x => `<span><i></i>${x}</span>`).join('')}</div><div class="ck-lot"><small>Cartellino</small><i>${l && l.lot != null ? esc(l.lot) : ''}</i></div></div>
+      <div class="ck-a">${['1', '2', '3'].map(x => `<span><i></i>${x}</span>`).join('')}<em></em>${['3-1', '3-2'].map(x => `<span><i></i>${x}</span>`).join('')}</div>
+      <div class="ck-f"><span>Cat. peso <b>${l && l.wc ? esc(l.wc === 'FC' ? 'FC' : l.wc + ' kg') : ''}</b></span><span>Firma <b></b></span></div></div>`;
+    const list = pr.cart === 'lifters' ? ss.flatMap(n => inS(n).sort((a, b) => flCmp(a.flight, b.flight) || (a.lot ?? 999) - (b.lot ?? 999))) : Array.from({ length: Math.max(1, Math.min(50, +pr.pages || 1)) * 9 }, () => null);
+    const pages = []; for (let i = 0; i < list.length; i += 9) pages.push(list.slice(i, i + 9));
+    const ctl = `<div class="noprint ck-ctl"><div class="seg" role="group" aria-label="Tipo di cartellini"><button data-act="cartmode" data-v="blank" class="${pr.cart !== 'lifters' ? 'on' : ''}">Bianchi</button><button data-act="cartmode" data-v="lifters" class="${pr.cart === 'lifters' ? 'on' : ''}">Con nome e cartellino</button></div>${pr.cart === 'lifters' ? `<span class="note">Uno per atleta presente${pr.sess ? ' nella sessione scelta' : ''}: ${list.length} cartellini su ${pages.length} fogli.</span>` : `<label>Fogli <input id="pr-pages" data-pr="pages" type="number" min="1" max="50" value="${esc(pr.pages)}" style="width:70px"></label><span class="note">${pages.length * 9} cartellini.</span>`}</div>`;
+    return ctl + pages.map(pg => `<section class="psec cart"><div class="ck-g">${Array.from({ length: 9 }, (_, i) => box(pg[i], i)).join('')}</div></section>`).join('');
+  }
   if (pr.doc === 'gruppi') return ss.map(n => { const fs = flights().filter(f => flParts(f)[0] === n); return `<section class="psec">${head(n, 'Gruppi')}${fs.map(f => { const ls = inS(n).filter(l => l.flight === f).sort(bySur); return `<h3>Flight ${flParts(f)[1]} <small>${ls.length} atleti</small></h3><table class="pt big"><thead><tr><th>Atleta</th><th>Squadra</th><th>Categoria</th><th class="n">Cart.</th></tr></thead><tbody>${ls.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.team || '')}</td><td>${esc(`${l.sex} ${catS(l)}`)}</td><td class="n">${esc(l.lot ?? '')}</td></tr>`).join('')}</tbody></table>`; }).join('')}</section>`; }).join('');
   if (pr.doc === 'checkin') return ss.map(n => `<section class="psec">${head(n, 'Check-in')}<table class="pt"><thead><tr><th>Atleta</th><th>N° tessera</th><th class="c">Tessera ✓</th><th class="c">Documento ✓</th><th>Data di nascita</th><th class="n">Età</th><th class="c">Liberatoria ✓</th><th>Note</th></tr></thead><tbody>${inS(n).sort(bySur).map(l => `<tr><td>${esc(l.name)}</td><td>${esc(l.mem || '')}</td><td class="c">${ok(l.card)}</td><td class="c">${ok(l.doc)}</td><td>${esc(dIt(l.born))}</td><td class="n">${ageOf(l)}</td><td class="c">${ok(l.lib)}</td><td></td></tr>`).join('')}</tbody></table></section>`).join('');
   if (pr.doc === 'attrezzatura') return ss.map(n => `<section class="psec">${head(n, 'Controllo attrezzatura')}<table class="pt"><colgroup><col style="width:24%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:25%"><col></colgroup><thead><tr><th>Atleta</th><th>N° tessera</th><th>Flight</th><th class="n">Cart.</th><th>Note</th><th>Firma</th></tr></thead><tbody>${inS(n).sort(bySur).map(l => `<tr class="tall"><td>${esc(l.name)}</td><td>${esc(l.mem || '')}</td><td>${flParts(l.flight)[1]}</td><td class="n">${esc(l.lot ?? '')}</td><td>${esc(l.eqNote || '')}</td><td></td></tr>`).join('')}</tbody></table></section>`).join('');
