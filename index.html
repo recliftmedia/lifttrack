@@ -702,6 +702,23 @@ button:not(:disabled):hover,.ap-btn:hover{filter:brightness(1.12);box-shadow:0 0
 button:not(:disabled):active{transform:scale(.97)}
 .r-gara .btns button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .r-gara .btns .b-bad:hover{box-shadow:0 0 0 3px rgba(215,38,43,.35)}
+/* pulsanti principali della gara: reazione chiara al passaggio, alla pressione e alla tastiera */
+.r-gara .btns button{cursor:pointer;transition:transform .12s ease,box-shadow .16s ease,background-color .16s ease,border-color .16s ease,color .16s ease}
+.r-gara .btns button kbd{transition:opacity .16s,background-color .16s}
+.r-gara .btns button:not(:disabled):hover kbd{opacity:1}
+.r-gara .btns .b-good:not(:disabled):hover{background:#fff;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.28),0 6px 18px rgba(255,255,255,.12);transform:translateY(-2px)}
+.r-gara .btns .b-bad:not(:disabled):hover{background:#ec3439;border-color:#ec3439;box-shadow:0 0 0 4px rgba(236,52,57,.38),0 6px 18px rgba(236,52,57,.25);transform:translateY(-2px)}
+.r-gara .btns .b-clock:not(:disabled):hover{background:#1f8a45;border-color:#2fb35d;color:#fff;box-shadow:0 0 0 4px rgba(47,179,93,.3);transform:translateY(-2px)}
+.r-gara .btns .b-clock.run{border-color:#f2c230;color:#f2c230}
+.r-gara .btns .b-clock.run:not(:disabled):hover{background:#f2c230;border-color:#f2c230;color:#1d1d1f;box-shadow:0 0 0 4px rgba(242,194,48,.3)}
+.r-gara .btns .b-undo:not(:disabled):hover{background:#2c2f33;border-color:#f4f3ef;box-shadow:0 0 0 4px rgba(244,243,239,.14);transform:translateY(-2px)}
+.r-gara .btns button:not(:disabled):active{transform:translateY(0) scale(.95);box-shadow:none;transition-duration:.05s}
+.r-gara .btns button:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+.r-gara .btns button:disabled{opacity:.4;cursor:not-allowed}
+.clk-reset{cursor:pointer;transition:background-color .16s,border-color .16s,transform .12s}
+.clk-reset:hover{background:#2c2f33;border-color:#f4f3ef;transform:translateY(-1px)}
+.clk-reset:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){.r-gara .btns button,.clk-reset{transition:none}.r-gara .btns button:hover,.clk-reset:hover{transform:none!important}}
 .att button:not(:disabled):hover{box-shadow:none;filter:none}
 .att .ok:hover{background:#2e9b4f;color:#fff}.att .ko:hover{background:#d7262b;color:#fff}
 .callb:not(.on):hover{background:#0a84ff;color:#fff}
