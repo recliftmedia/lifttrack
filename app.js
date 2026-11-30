@@ -532,9 +532,9 @@ const PDIM = { 25: [450, 24], 20: [450, 20], 15: [400, 19], 10: [325, 19], 5: [2
 const PCOL = { 25: ['#e5332a', '#fff'], 20: ['#1534b8', '#fff'], 15: ['#f2c230', '#111'], 10: ['#2e9b4f', '#fff'], 5: ['#f4f4f1', '#111'], 2.5: ['#141414', '#fff'], 1.25: ['#b9bcc1', '#111'], 0.5: ['#b9bcc1', '#111'], 0.25: ['#b9bcc1', '#111'] };
 // bilanciere visto di lato, in scala: diametri reali (25 kg = 450 mm, bilanciere 29 mm, manicotto 50 mm);
 // lo spessore dei dischi è ingrandito di TH volte, uguale per tutti, così i numeri si leggono
-function plateSide(w) {
+function plateSide(w, TH = 4) {
   if (w == null || +w < 25) return '';
-  const ps = plan(w), H = 170, cy = H / 2, k = (H - 6) / 450, TH = 4;
+  const ps = plan(w), H = 170, cy = H / 2, k = (H - 6) / 450;
   const r = (x, y, ww, hh, f, extra = '') => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ww.toFixed(1)}" height="${hh.toFixed(1)}" fill="${f}" ${extra}/>`;
   let g = '', x = 0;
   g += r(0, cy - 29 * k / 2, 36, 29 * k, '#8d9096');                                    // asta 29 mm
@@ -997,10 +997,9 @@ function vTab() {
   <section class="tbx-top"><div class="tbx-who">
     <div class="tbx-nm" data-fit>${esc(s.l.name)}</div>
     ${s.l.team ? `<div class="tbx-team">${esc(s.l.team)}</div>` : ''}
-    <div class="tbx-lift">${LN[s.L]} ${s.n + 1}</div>
-    <div class="tbx-meta">${esc(cat(s.l))}</div>
+    <div class="tbx-meta"><b>${LN[s.L]} ${s.n + 1}</b> · ${esc(cat(s.l))}</div>
     <div class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</div>
-  </div><div class="tbx-bar">${plateSide(s.w) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
+  </div><div class="tbx-bar">${plateSide(s.w, 2.8) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
   <div class="tbx-w"><b>${esc(fmt(s.w))}<small>kg</small></b></div></section>
   <section class="tbx-low"><div class="tbx-clk ${S.clock.run ? 'run' : ''}" data-clock>${clk(remMs())}</div><div class="tbx-lts">${lts.map(light).join('')}</div></section></div>`;
 }
@@ -1168,7 +1167,15 @@ function vChiamata() {
 // speaker: un gobbo. Solo le frasi da leggere: chi è sul bilanciere, chi si prepara, chi viene dopo;
 // a fine gruppo e in pausa, l'annuncio dell'intervallo
 // righe che devono stare su una sola riga (gobbo dello speaker): si rimpicciolisce il testo finché ci sta
+// si ricalcola anche quando cambia la larghezza del riquadro (caricamento dei font, immagini, finestra)
+const fitRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(x => fitOne(x.target))) : null;
+function fitOne(e) {
+  e.style.fontSize = '';
+  let f = parseFloat(getComputedStyle(e).fontSize), n = 0;
+  while (e.scrollWidth > e.clientWidth + 1 && f > 14 && n++ < 40) { f *= 0.95; e.style.fontSize = f + 'px'; }
+}
 function fitLines() {
+  document.querySelectorAll('[data-fit]').forEach(e => { if (fitRO && !e._ro) { e._ro = 1; fitRO.observe(e); } });
   document.querySelectorAll('[data-fit]').forEach(e => {
     e.style.fontSize = '';
     let f = parseFloat(getComputedStyle(e).fontSize), n = 0;
@@ -1176,6 +1183,7 @@ function fitLines() {
   });
 }
 addEventListener('resize', () => fitLines());
+if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(() => fitLines()); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitLines()); }
 function vSpeaker() {
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
   const who = x => `<b>${esc(x.l.name)}</b>`;
