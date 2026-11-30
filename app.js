@@ -12,6 +12,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 
 /* ---------- regolamento ---------- */
 const LN = { S: 'Squat', B: 'Panca', D: 'Stacco' };
+const PROVE = ['Prime prove', 'Seconde prove', 'Terze prove', 'Quarte prove'];
 const DIVS = ['Sub-Junior', 'Junior', 'Open', 'Master 1', 'Master 2', 'Master 3', 'Master 4'];
 const WC = { M: [59, 66, 74, 83, 93, 105, 120], F: [47, 52, 57, 63, 69, 76, 84] };
 // Coefficienti IPF GL (IPF, marzo 2020): [A, B, C]
@@ -980,7 +981,7 @@ function vTab() {
   const b = brk();
   if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>${esc(b.label)}</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
   const s = subject(), q = queue(), L = S.cur.lift;
-  return `${backLink()}<div class="tb">${banner()}<div class="tb-h" style="${showOn() ? 'margin-top:9vh' : ''}"><span>${esc(S.meet.name)}</span><span>${LN[L]} · ${esc(flLabel(S.cur.flight))}${s ? ` · ${s.n + 1}° giro` : ''}</span></div>
+  return `${backLink()}<div class="tb">${banner()}<div class="tb-h" style="${showOn() ? 'margin-top:9vh' : ''}"><span>${esc(S.meet.name)}</span><span>${LN[L]} · ${esc(flLabel(S.cur.flight))}${s ? ` · ${PROVE[s.n] || s.n + 1 + 'ª prova'}` : ''}</span></div>
   ${s ? `<div class="tb-main"><div><div class="tb-nm">${esc(s.l.name)}</div><div class="tb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(catS(s.l))}${ageOf(s.l) !== '' ? ' · ' + ageOf(s.l) + ' anni' : ''}</div><div class="chips big">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="tb-kg"><b>${esc(fmt(s.w))}</b><small>kg</small><span>${LN[s.L]} · ${s.n + 1}° tentativo</span></div></div>
   <div class="tb-bar">${platesSVG(s.w)}</div>
   <div class="tb-low">${lightsHTML(showOn() ? S.show.lights : null, 'xl')}<div class="clock xl" data-clock>${clk(remMs())}</div></div>
@@ -1084,7 +1085,7 @@ function flipPlay(prev) {
     if (!was) { if (e.classList.contains('ovk-att')) e.animate([{ height: '0px', opacity: 0 }, { height: '40px', opacity: 1 }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' }); else e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' }); return; }
     const d = was.top - top;
     if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: OVK_U, easing: 'cubic-bezier(.4,0,.2,1)' });
-    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#f2c230', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: OVK_U, easing: ease }); }
+    if (was.v !== undefined && e.dataset.v !== undefined && was.v !== e.dataset.v) { const v = e.querySelector('.ovk-v'); if (v) v.animate([{ color: '#ff5d61', transform: 'scale(1.12)' }, { color: '', transform: 'none' }], { duration: OVK_U, easing: ease }); }
   });
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
@@ -1092,14 +1093,15 @@ function flipPlay(prev) {
 // ordine di chiamata per il backstage: chi è in pedana, chi si prepara e l'ordine di ingresso;
 // verso la fine del gruppo (ultimo giro, ultimi 5 o pausa) compare anche il gruppo successivo
 const CH_SOON = 5;
+
 function chList(q, L, live) {
   if (!q.length) return '<p class="ch-empty">Nessun tentativo in attesa</p>';
   let lastN = -1;
   // liste lunghe (gruppi da 10 in su): righe compatte, così tutto il gruppo sta in uno schermo
   return `<ol class="ch-list ${q.length > 9 ? 'many' : ''}">${q.map((x, i) => {
-    const sep = x.n !== lastN ? `<li class="ch-sep">${x.n + 1}° giro${x.n === 0 && !live ? ' · aperture' : ''}</li>` : ''; lastN = x.n;
-    const st = live ? (i === 0 ? 'now' : i === 1 ? 'deck' : i === 2 ? 'hold' : '') : '';
-    const tag = { now: 'In pedana', deck: 'Si prepara', hold: 'Pronto' }[st] || '';
+    const sep = x.n !== lastN ? `<li class="ch-sep">${PROVE[x.n] || x.n + 1 + 'ª prova'}${x.n === 0 && !live ? ' · ingressi' : ''}</li>` : ''; lastN = x.n;
+    const st = live ? (i === 0 ? 'now' : i === 1 ? 'deck' : '') : '';
+    const tag = { now: 'In pedana', deck: 'Successivo' }[st] || '';
     return sep + `<li class="ch-row ${st}"><span class="ch-pos">${i + 1}</span><span class="ch-nm">${tag ? `<em class="ch-tag">${tag}</em>` : ''}<b>${esc(x.l.name || 'Senza nome')}</b><small>${esc([x.l.team, 'Cart. ' + (x.l.lot ?? '—')].filter(Boolean).join(' · '))}</small></span><span class="ch-att">${LN[L]} ${x.n + 1}${x.rep ? ' · ripete' : ''}<small>${esc(rackTxt(x.l, L))}</small></span><span class="ch-w ${x.auto ? 'prop' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}<small>${x.w == null ? '' : 'kg'}</small></span></li>`;
   }).join('')}</ol>${q.some(x => x.auto) ? '<p class="ch-note">In corsivo: peso proposto, ancora da confermare con il cartellino.</p>' : ''}`;
 }
@@ -1107,21 +1109,25 @@ function vChiamata() {
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk(), nf = nextFlight();
   const soon = !!nf && (b.on || !q.length || q.length <= CH_SOON || q.every(x => x.n >= 2));
   const nq = soon ? queue(nf[0], nf[1]) : [];
-  const head = `<header class="ch-h"><div><span class="ch-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(F))}</b>${c ? `<span class="ch-round">${c.n + 1}° giro · ${q.length} in attesa</span>` : ''}</div>${b.on ? `<div class="ch-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="ch-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
+  const head = `<header class="ch-h"><div><span class="ch-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(F))}</b>${c ? `<span class="ch-round">${PROVE[c.n] || c.n + 1 + 'ª prova'} · ${q.length} in attesa</span>` : ''}</div>${b.on ? `<div class="ch-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="ch-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
   const cur = `<section class="ch-col"><h2>${q.length ? 'Ordine di ingresso' : `${LN[L]} · ${esc(flLabel(F))} completato`}</h2>${q.length ? chList(q, L, true) : ''}</section>`;
   const next = nq.length ? `<section class="ch-col ch-nextg"><h2>Gruppo successivo <span>${LN[nf[0]]} · ${esc(flLabel(nf[1]))}</span></h2>${chList(nq, nf[0], false)}<p class="ch-note">Ordine provvisorio: segue le aperture dichiarate e può cambiare con i cambi peso.</p></section>` : '';
   return `<div class="ch ${next ? 'two' : ''}">${banner()}${head}<div class="ch-body">${q.length ? cur : ''}${next}${!q.length && !next ? cur : ''}</div></div>`;
 }
+// speaker: da leggere come un gobbo. In alto chi è in pedana con la frase pronta da dire, sotto chi viene dopo
+const ORDP = ['prima', 'seconda', 'terza', 'quarta'];
 function vSpeaker() {
-  const L = S.cur.lift, q = queue(), c = q[0], b = brk(), s = subject();
-  const nx = q.slice(1, 3);
-  const attTxt = x => `${LN[L]} ${x.n + 1}${x.rep ? ' · ripete' : ''}`;
+  const L = S.cur.lift, q = queue(), c = q[0], b = brk();
+  const nx = q.slice(1, 4);
+  const pr = x => `${PROVE[x.n] ? PROVE[x.n].replace(' prove', ' prova').replace('Prime', 'Prima').replace('Seconde', 'Seconda').replace('Terze', 'Terza').replace('Quarte', 'Quarta') : x.n + 1 + 'ª prova'}${x.rep ? ' · ripete' : ''}`;
+  const say = x => `Sul bilanciere ${x.l.name}${x.l.team ? ', ' + x.l.team : ''}: ${ORDP[x.n] || x.n + 1 + 'ª'} prova di ${LN[L].toLowerCase()}${x.w != null ? ` con ${fmt(x.w)} chili` : ''}${x.rep ? ', da ripetere' : ''}.`;
+  const clkH = b.on ? `<div class="spk-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="spk-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'In attesa del bilanciere'}</small><span data-clock>${clk(remMs())}</span></div>` : '';
   let main;
-  if (b.on) main = `<div class="spk-brk"><span>${esc(b.label)}</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
-  else if (!c) main = `<div class="spk-brk"><span>${LN[L]} · ${esc(flLabel(S.cur.flight))}</span><b>Completato</b>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
-  else main = `<div class="spk-now"><div class="spk-k">In pedana</div><div class="spk-nm">${esc(c.l.name)}</div><div class="spk-w"><b>${esc(fmt(c.w))}</b><small>kg</small><span>${attTxt(c)}</span></div><div class="spk-meta">${ageOf(c.l) !== '' ? ageOf(c.l) + ' anni · ' : ''}${esc(c.l.team || '')}${c.l.team ? ' · ' : ''}${esc(catS(c.l))} · Cartellino ${esc(c.l.lot ?? '—')}${rackTxt(c.l, L) ? ' · ' + esc(rackTxt(c.l, L)) : ''}</div><div class="spk-clk ${S.clock.run ? 'run' : ''}"><span data-clock>${clk(remMs())}</span><small>${S.clock.run ? 'bilanciere carico · tempo in corso' : 'in attesa del bilanciere carico'}</small></div></div>`;
-  const nextH = !b.on && c ? `<div class="spk-next">${nx.length ? nx.map((x, i) => `<div class="spk-row"><span class="spk-k">${i ? 'Poi' : 'Si prepari'}</span><b>${esc(x.l.name)}</b><em>${x.w == null ? '—' : esc(fmt(x.w)) + ' kg'}</em><small>${attTxt(x)}</small></div>`).join('') : '<div class="spk-row"><span class="spk-k">Ultimo atleta del flight</span></div>'}</div>` : '';
-  return `<div class="spk">${banner()}<header class="spk-h"><span>${esc(S.meet.name)}</span><span>${LN[L]} · ${esc(flLabel(S.cur.flight))}${c ? ` · ${c.n + 1}° giro` : ''}</span></header>${main}${nextH}${showOn() ? `<div class="spk-lights">${lightsHTML(S.show.lights, 'xl')}</div>` : ''}</div>`;
+  if (b.on) main = `<div class="spk-brk"><span>${esc(b.label)}</span>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
+  else if (!c) main = `<div class="spk-brk"><span>${LN[L]} · ${esc(flLabel(S.cur.flight))} completato</span>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
+  else main = `<section class="spk-now"><div class="spk-k">In pedana</div><div class="spk-nm">${esc(c.l.name)}</div><div class="spk-w"><b>${esc(fmt(c.w))}<small>kg</small></b><span>${LN[L]} · ${pr(c)}</span></div><div class="spk-meta">${esc([ageOf(c.l) !== '' ? ageOf(c.l) + ' anni' : '', c.l.team, catS(c.l), 'Cartellino ' + (c.l.lot ?? '—'), rackTxt(c.l, L)].filter(Boolean).join(' · '))}</div><p class="spk-say">${esc(say(c))}</p></section>`;
+  const nextH = !b.on && c ? `<section class="spk-next">${nx.length ? nx.map((x, i) => `<div class="spk-row"><span class="spk-k">${i ? 'Poi' : 'Successivo'}</span><b>${esc(x.l.name)}</b><small>${esc(x.l.team || '')}</small><em>${x.w == null ? '—' : esc(fmt(x.w)) + ' kg'}</em><small>${pr(x)}</small></div>`).join('') : '<div class="spk-row"><span class="spk-k">Ultimo atleta del flight</span></div>'}</section>` : '';
+  return `<div class="spk">${banner()}<header class="spk-h"><div><span class="spk-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(S.cur.flight))}${c ? ` · ${PROVE[c.n] || ''}` : ''}</b></div>${clkH}</header>${main}${nextH}${showOn() ? `<div class="spk-lights">${lightsHTML(S.show.lights, 'xl')}</div>` : ''}</div>`;
 }
 function vOvTimer() {
   const b = brk(); if (!b.on) return '';
@@ -1155,12 +1161,20 @@ function pubStatus() {
   return t ? `<p class="pub-st ${pub.err || slow ? 'slow' : ''}">${esc(t)}</p>` : '';
 }
 // tabellone pubblico di un flight: ordine di chiamata letto dal basso, come in regia
+// piazzamento attuale nella categoria, in base alle prove già fatte (somma delle migliori alzate valide);
+// chi non ha ancora un'alzata valida o ha tre nulle in un'alzata non ha posizione
+function catPosMap() {
+  const g = new Map(), m = new Map();
+  for (const l of S.lifters) { if (l.absent || unranked(l) || bombed(l) || !subtotal(l)) continue; const k = catKey(l); if (!g.has(k)) g.set(k, []); g.get(k).push(l); }
+  for (const ls of g.values()) ls.sort((a, b) => subtotal(b) - subtotal(a) || (a.bw ?? 999) - (b.bw ?? 999) || (tDone(a) - tDone(b) || 0) || (a.lot ?? 999) - (b.lot ?? 999)).forEach((l, i) => m.set(l.id, i + 1));
+  return m;
+}
 function boardHTML(L, F, title) {
   const q = queue(L, F), qi = new Map(q.map((x, i) => [x.l.id, i])), c = L === S.cur.lift && F === S.cur.flight ? q[0] : null;
   const rows = S.lifters.filter(l => (l.flight || '1-1') === F && !l.absent).sort((a, b) => (qi.has(b.id) ? qi.get(b.id) : 1e6 + (b.lot ?? 999)) - (qi.has(a.id) ? qi.get(a.id) : 1e6 + (a.lot ?? 999)));
   if (!rows.length) return '';
-  const ev = evs(), NA = attN(rows, L);
-  return `<section class="card board"><h3>${title}</h3><div class="scroll"><table class="rt grid pubb"><colgroup><col style="width:46px"><col><col style="width:22%"><col style="width:60px">${Array.from({ length: NA }, () => '<col style="width:80px">').join('')}${ev.map(() => '<col style="width:64px">').join('')}<col style="width:72px"></colgroup><thead><tr><th class="n">Cart.</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th>${Array.from({ length: NA }, (_, i) => `<th class="n">${LN[L]} ${i + 1}</th>`).join('')}${ev.map(x => `<th class="n">Best ${LN[x].slice(0, 2).toUpperCase()}</th>`).join('')}<th class="n">Totale</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td><b>${esc(l.name)}</b><span class="tries">${esc([l.team, ageOf(l) !== '' ? ageOf(l) + ' anni' : ''].filter(Boolean).join(' · '))}</span></td><td>${esc(catS(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${Array.from({ length: NA }, (_, i) => l[L][i] || { w: null }).map(x => `<td class="n att-p ${x.r === true ? 'ok' : x.r === false ? 'ko' : ''}">${x.w == null ? '' : esc(fmt(x.w))}</td>`).join('')}${ev.map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n tot">${total(l) ? esc(fmt(total(l))) : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+  const ev = evs(), NA = attN(rows, L), PM = catPosMap(), AM = absMap();
+  return `<section class="card board"><h3>${title}</h3><div class="scroll"><table class="rt grid pubb"><colgroup><col style="width:46px"><col><col style="width:22%"><col style="width:60px">${Array.from({ length: NA }, () => '<col style="width:80px">').join('')}${ev.map(() => '<col style="width:64px">').join('')}<col style="width:72px"><col style="width:58px"><col style="width:80px"><col style="width:58px"></colgroup><thead><tr><th class="n">Cart.</th><th>Atleta</th><th>Categoria</th><th class="n">BW</th>${Array.from({ length: NA }, (_, i) => `<th class="n">${LN[L]} ${i + 1}</th>`).join('')}${ev.map(x => `<th class="n">Best ${LN[x].slice(0, 2).toUpperCase()}</th>`).join('')}<th class="n">Totale</th><th class="n" title="Piazzamento attuale nella categoria, in base alle prove già fatte">Pos.</th><th class="n" title="IPF Points (formula IPF GL): servono per la classifica assoluta. Si calcolano quando l’atleta ha un’alzata valida in ogni prova">IPF Points</th><th class="n" title="Posizione nella classifica assoluta della sua divisione, per IPF Points">Ass.</th></tr></thead><tbody>${rows.map(l => `<tr class="${c && c.l.id === l.id ? 'cur' : ''}"><td class="n">${esc(l.lot ?? '—')}</td><td><b>${esc(l.name)}</b><span class="tries">${esc([l.team, ageOf(l) !== '' ? ageOf(l) + ' anni' : ''].filter(Boolean).join(' · '))}</span></td><td>${esc(catS(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${Array.from({ length: NA }, (_, i) => l[L][i] || { w: null }).map(x => `<td class="n att-p ${x.r === true ? 'ok' : x.r === false ? 'ko' : ''}">${x.w == null ? '' : esc(fmt(x.w))}</td>`).join('')}${ev.map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n tot">${total(l) ? esc(fmt(total(l))) : '—'}</td><td class="n pos">${PM.has(l.id) ? PM.get(l.id) + '°' : '—'}</td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td><td class="n">${AM.has(l.id) ? AM.get(l.id) + '°' : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 // blocco successivo in ordine cronologico
 function nextFlight() { const b = blocks(), k = b.findIndex(([L, F]) => L === S.cur.lift && F === S.cur.flight); return k >= 0 && k < b.length - 1 ? b[k + 1] : null; }
