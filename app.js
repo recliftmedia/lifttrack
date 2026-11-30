@@ -987,12 +987,46 @@ function vTab() {
   <div class="tb-low">${lightsHTML(showOn() ? S.show.lights : null, 'xl')}<div class="clock xl" data-clock>${clk(remMs())}</div></div>
   <div class="tb-next"><span>Prossimi</span>${q.filter(x => x.l.id !== s.l.id).slice(0, 3).map(x => `<span><b>${esc(x.l.name)}</b> ${esc(fmt(x.w))} kg</span>`).join('') || '<span>—</span>'}</div>` : `<div class="tb-done">${S.lifters.length ? 'Pausa · in attesa del prossimo flight' : esc(S.meet.name)}</div>`}</div>`;
 }
+// overlay atleta (stile Sheffield): nome e categoria sopra; sotto icona, i tre tentativi dell'alzata, i migliori di S/P/St
+// e a destra minuto o luci. Il riquadro "Se valida" entra da destra quando cambia l'atleta in pedana, resta 10 s ed esce
+const OVIF_IN = 1000, OVIF_STAY = 10000, OVIF_ALL = OVIF_IN * 2 + OVIF_STAY;
+let ovIf = { k: null, t: 0 };
+const AB3 = { S: 'SQ', B: 'PA', D: 'ST' };
+function rankWith(l, sub) {
+  // posizione in categoria (somma delle migliori valide), con l'atleta "l" sostituito da "sub"
+  const k = catKey(l), ls = S.lifters.filter(x => !x.absent && !unranked(x) && catKey(x) === k).map(x => x.id === l.id ? sub : x).filter(x => !bombed(x) && subtotal(x) > 0);
+  ls.sort((a, b) => subtotal(b) - subtotal(a) || (a.bw ?? 999) - (b.bw ?? 999) || (tDone(a) - tDone(b) || 0) || (a.lot ?? 999) - (b.lot ?? 999));
+  const i = ls.findIndex(x => x.id === l.id); return i < 0 ? null : i + 1;
+}
+function ifValidRows(s) {
+  if (s.w == null || unranked(s.l)) return null;
+  const l = s.l, L = s.L, c = JSON.parse(JSON.stringify(l));
+  c[L][s.n] = Object.assign({}, c[L][s.n], { w: s.w, r: true, t: Date.now() });
+  const pos = x => x == null ? '—' : x + '°', kg = x => x ? fmt(x) : '—';
+  const rows = [['Posizione', pos(rankWith(l, l)), pos(rankWith(l, c))]];
+  const full = evs().every(x => best(c, x) > 0);
+  rows.push([full ? 'Totale' : 'Parziale', kg(subtotal(l)), kg(subtotal(c))]);
+  if (full) rows.push(['IPF Points', gl(l) ? gl(l).toFixed(2) : '—', gl(c).toFixed(2)]);
+  if (+s.w > best(l, L)) rows.push([`Miglior ${LN[L].toLowerCase()}`, kg(best(l, L)), kg(+s.w)]);
+  return rows;
+}
 function vOverlay() {
-  const b = brk();
-  if (b.on) return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg brk-kg"><b data-brk-clock>${clkL(brkMs())}</b></div><div class="ltb-who"><div class="ltb-nm">${esc(b.label)}</div><div class="ltb-meta">${esc(S.meet.name)}${nextLabel() ? ' · a seguire ' + esc(nextLabel()) : ''}</div></div></div></div>`;
+  const b = brk(), ic = '<div class="ova-ic"><img src="/favicon.png" alt="RecMeet"></div>';
+  if (b.on) { const nb = queue()[0] ? [S.cur.lift] : nextBlock(); return `${backLink()}<div class="ova"><div class="ova-top"><div class="ova-nm">${esc(b.label)}</div><div class="ova-cat">${esc(S.meet.name)}</div></div><div class="ova-bar">${ic}<div class="ova-clk"><b data-brk-clock>${clkL(brkMs())}</b></div><div class="ova-next">A seguire<b>${nb ? esc(LN[nb[0]]) : 'Premiazioni'}</b></div></div></div>`; }
   const s = subject(); if (!s) return backLink();
-  const parts = evs().filter(x => x !== s.L && best(s.l, x)).map(x => `${LN[x]} ${fmt(best(s.l, x))}`).join(' · ');
-  return `${backLink()}<div class="ov"><div class="ltb"><div class="ltb-kg"><b>${esc(fmt(s.w))}</b><small> kg</small><span>${LN[s.L]} ${s.n + 1}°</span></div><div class="ltb-who"><div class="ltb-nm">${esc(s.l.name)}</div><div class="ltb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(cat(s.l))}${parts ? ' · ' + esc(parts) : ''}</div><div class="chips sm">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="ltb-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>`;
+  const L = s.L, a = s.l[L] || [];
+  const att = (x, i) => { const cur = i === s.n && x.r == null; const cl = x.r === true ? 'ok' : x.r === false ? 'ko' : cur ? 'cur' : x.auto ? 'prop' : ''; return `<span class="ova-a ${cl}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`; };
+  const catTxt = [s.l.wc && s.l.wc !== 'FC' ? s.l.wc + ' kg' : '', s.l.div, s.l.eq === 'E' ? 'EQ' : ''].filter(Boolean).join(' · ');
+  const sbd = evs().map(x => `<span class="${x === L ? 'on' : ''}"><i>${AB3[x]}</i>${best(s.l, x) ? `<b>${esc(fmt(best(s.l, x)))}</b>` : '<em></em>'}</span>`).join('');
+  // riquadro "Se valida": solo prima della decisione, quando cambia chi è in pedana
+  let ifH = '';
+  if (!showOn()) {
+    const k = s.l.id + '|' + L + '|' + s.n;
+    if (k !== ovIf.k) ovIf = { k, t: Date.now() };
+    const e = Date.now() - ovIf.t, rows = e < OVIF_ALL ? ifValidRows(s) : null;
+    if (rows) ifH = `<div class="ova-if" style="animation-delay:-${e}ms"><div class="ova-if-h">Se valida</div>${rows.map(([t, x, y]) => `<div class="ova-if-r"><span>${esc(t)}</span><b>${esc(x)}<i>→</i>${esc(y)}</b></div>`).join('')}</div>`;
+  }
+  return `${backLink()}<div class="ova"><div class="ova-top"><div class="ova-nm">${esc(s.l.name)}</div>${catTxt ? `<div class="ova-cat">${esc(catTxt)}</div>` : ''}</div><div class="ova-bar">${ic}<div class="ova-atts"><small>${LN[L]}</small>${a.slice(0, Math.max(3, a.length)).map(att).join('<i class="ova-sep"></i>')}</div><div class="ova-sbd">${sbd}</div><div class="ova-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>${ifH}`;
 }
 // overlay top 10: classifica provvisoria della categoria dell'atleta in pedana
 // categoria per la classifica live: senza categoria di peso (es. prima della pesata o gare solo con l'assoluta) si usano tutti i pesi della divisione
@@ -1116,9 +1150,20 @@ function vChiamata() {
 }
 // speaker: un gobbo. Solo le frasi da leggere: chi è sul bilanciere, chi si prepara, chi viene dopo;
 // a fine gruppo e in pausa, l'annuncio dell'intervallo
+// righe che devono stare su una sola riga (gobbo dello speaker): si rimpicciolisce il testo finché ci sta
+function fitLines() {
+  document.querySelectorAll('[data-fit]').forEach(e => {
+    e.style.fontSize = '';
+    let f = parseFloat(getComputedStyle(e).fontSize), n = 0;
+    while (e.scrollWidth > e.clientWidth + 1 && f > 14 && n++ < 40) { f *= 0.95; e.style.fontSize = f + 'px'; }
+  });
+}
+addEventListener('resize', () => fitLines());
 function vSpeaker() {
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
-  const who = x => `<b>${esc(x.l.name)}</b>${x.l.team ? `<span class="spk-team">${esc(x.l.team)}</span>` : ''}`;
+  const who = x => `<b>${esc(x.l.name)}</b>`;
+  // rack e sicure: solo come dato, non da leggere
+  const rk = x => { const t = rackTxt(x.l, L); return t ? `<span class="spk-data">${t.split(' · ').map(z => `<i>${esc(z)}</i>`).join('')}</span>` : ''; };
   const brkMin = Math.max(1, Math.round((b.on && b.dur ? b.dur : b.rem || 600000) / 60000));
   // dopo la pausa si riparte con: il blocco in corso (se non è finito) o il successivo; se non c'è più niente, le premiazioni
   const nb = c ? [L, F] : nextBlock();
@@ -1133,8 +1178,8 @@ function vSpeaker() {
     body = `<section class="spk-say"><p class="spk-l now">${msg}</p>${c ? `<p class="spk-l">Si prepari ${who(c)}</p>` : ''}${q[1] ? `<p class="spk-l dim">A seguire ${who(q[1])}</p>` : ''}</section>`;
   } else {
     body = `<section class="spk-say">${fresh ? `<p class="spk-l ann">Il gruppo precedente è terminato: dopo ${brkMin} minuti di intervallo la gara riprende con ${ART[L]}.</p>` : ''}
-      <p class="spk-l now">Bilanciere caricato a <b class="spk-kg">${c.w == null ? '—' : esc(fmt(c.w)) + ' kg'}</b> per ${who(c)}${c.rep ? ' <span class="spk-team">ripete la prova</span>' : ''}</p>
-      ${q[1] ? `<p class="spk-l">Si prepari ${who(q[1])}</p>` : '<p class="spk-l dim">Ultimo atleta del gruppo</p>'}
+      <div class="spk-cur"><p class="spk-l now" data-fit>Bilanciere caricato a <b class="spk-kg">${c.w == null ? '—' : esc(fmt(c.w)) + ' kg'}</b> per ${who(c)}</p>${rk(c) || c.rep ? `<div class="spk-dl">${c.rep ? '<span class="spk-data"><i class="rep">Ripete la prova</i></span>' : ''}${rk(c)}</div>` : ''}</div>
+      ${q[1] ? `<p class="spk-l">Si prepari ${who(q[1])}${rk(q[1])}</p>` : '<p class="spk-l dim">Ultimo atleta del gruppo</p>'}
       ${q[2] ? `<p class="spk-l dim">A seguire ${who(q[2])}</p>` : ''}</section>`;
   }
   return `<div class="spk">${banner()}${head}${body}${showOn() ? `<div class="spk-lights">${lightsHTML(S.show.lights, 'xl')}</div>` : ''}</div>`;
@@ -1211,6 +1256,7 @@ function render() {
   const fp = flipCapture();
   $('#app').innerHTML = html;
   flipPlay(fp);
+  fitLines();
   document.title = meet && !R.home ? `${S.meet.name} · RecMeet` : 'RecMeet';
   if (id) { const n = document.getElementById(id); if (n && n.tagName !== 'BUTTON') { if ((n.tagName === 'INPUT' && !['file', 'checkbox', 'radio'].includes(n.type)) || n.tagName === 'TEXTAREA') n.value = val; n.focus(); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
 }
