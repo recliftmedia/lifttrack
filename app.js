@@ -997,11 +997,11 @@ function vTab() {
   <section class="tbx-top"><div class="tbx-who">
     <div class="tbx-nm" data-fit>${esc(s.l.name)}</div>
     ${s.l.team ? `<div class="tbx-team">${esc(s.l.team)}</div>` : ''}
+    <div class="tbx-lift">${LN[s.L]} ${s.n + 1}</div>
     <div class="tbx-meta">${esc(cat(s.l))}</div>
     <div class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</div>
-  </div><div class="tbx-load"><div class="tbx-w"><span>${LN[s.L]} ${s.n + 1}</span><b>${esc(fmt(s.w))}<small>kg</small></b></div>
-    <div class="tbx-bar">${plateSide(s.w) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
-  </div></section>
+  </div><div class="tbx-bar">${plateSide(s.w) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
+  <div class="tbx-w"><b>${esc(fmt(s.w))}<small>kg</small></b></div></section>
   <section class="tbx-low"><div class="tbx-clk ${S.clock.run ? 'run' : ''}" data-clock>${clk(remMs())}</div><div class="tbx-lts">${lts.map(light).join('')}</div></section></div>`;
 }
 // overlay atleta (stile Sheffield): nome e categoria sopra; sotto icona, i tre tentativi dell'alzata, i migliori di S/P/St
