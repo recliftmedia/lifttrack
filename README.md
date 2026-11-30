@@ -15,6 +15,7 @@ Gestione delle gare di powerlifting secondo il regolamento IPF/FIPL: regia, luci
 | Overlay top 10 | `/g/<gara>/overlay-classifica` | OBS: classifica live della categoria in pedana, con proiezione del tentativo |
 | Overlay timer | `/g/<gara>/overlay-timer` | OBS: conto alla rovescia della pausa e prossimo evento (vuoto fuori dalle pause) |
 | Giudici | `/g/<gara>/giudice/1`, `/2`, `/3` | telefoni dei giudici, con PIN |
+| Ordine di chiamata | `/g/<gara>/chiamata` | backstage e riscaldamento: in pedana, si prepara, ordine di ingresso con rack; a fine gruppo anche il gruppo successivo |
 | Risultati live | `/g/<gara>/risultati` | pubblico, atleti (dalla cache, senza tempo reale) |
 
 - Ordine di chiamata IPF: giro per giro, peso crescente, a parità il lotto più basso.

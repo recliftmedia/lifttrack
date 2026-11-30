@@ -139,7 +139,7 @@ const teamMax = () => S.meet.teamMax == null ? 5 : Math.max(0, Math.round(+S.mee
 const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'risultati', 'giudice', 'controlli', 'stampe'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe'];
 const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
@@ -946,7 +946,7 @@ const IC = {
 function vSchermi() {
   const G = [
     ['Diretta e OBS', [['overlay', 'Overlay atleta', 'Fascia in basso su sfondo trasparente · Sorgente browser 1920 × 1080', IC.cast], ['overlay-classifica', 'Overlay top 10', 'Classifica live della categoria in pedana, con la proiezione dell’atleta sul bilanciere', IC.list], ['overlay-timer', 'Overlay timer', 'Conto alla rovescia della pausa e cosa viene dopo; visibile solo durante la pausa', IC.cast], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde, per la cattura finestra con chroma key', IC.key]]],
-    ['Sala', [['tabellone', 'Tabellone', 'Pubblico, speaker e commentatori: atleta, peso, dischi, luci, orologio e pause', IC.screen], ['speaker', 'Speaker', 'Da proiettare: chi è in pedana e con quanti kg, chi si prepara e chi viene dopo, con il minuto', IC.screen]]],
+    ['Sala', [['tabellone', 'Tabellone', 'Pubblico, speaker e commentatori: atleta, peso, dischi, luci, orologio e pause', IC.screen], ['chiamata', 'Ordine di chiamata', 'Per il backstage e il riscaldamento: chi è in pedana, chi si prepara e tutto l’ordine di ingresso, con rack. A fine gruppo compare anche il gruppo successivo', IC.screen], ['speaker', 'Speaker', 'Da proiettare: chi è in pedana e con quanti kg, chi si prepara e chi viene dopo, con il minuto', IC.screen]]],
     ['Giudici', [['giudice/1', 'Giudice 1', 'Laterale sinistro · dal telefono, con PIN', IC.phone], ['giudice/2', 'Giudice 2', 'Centrale · dal telefono, con PIN', IC.phone], ['giudice/3', 'Giudice 3', 'Laterale destro · dal telefono, con PIN', IC.phone]]],
     ['Pubblico', [['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, anche da telefono', IC.globe]]],
   ];
@@ -1089,6 +1089,29 @@ function flipPlay(prev) {
 }
 // overlay timer: conto alla rovescia della pausa e prossimo evento; vuoto se non c'è una pausa
 // schermata per lo speaker (IPF 6.2a: annuncia il peso richiesto e il nome dell'atleta), da proiettare in sala
+// ordine di chiamata per il backstage: chi è in pedana, chi si prepara e l'ordine di ingresso;
+// verso la fine del gruppo (ultimo giro, ultimi 5 o pausa) compare anche il gruppo successivo
+const CH_SOON = 5;
+function chList(q, L, live) {
+  if (!q.length) return '<p class="ch-empty">Nessun tentativo in attesa</p>';
+  let lastN = -1;
+  // liste lunghe (gruppi da 10 in su): righe compatte, così tutto il gruppo sta in uno schermo
+  return `<ol class="ch-list ${q.length > 9 ? 'many' : ''}">${q.map((x, i) => {
+    const sep = x.n !== lastN ? `<li class="ch-sep">${x.n + 1}° giro${x.n === 0 && !live ? ' · aperture' : ''}</li>` : ''; lastN = x.n;
+    const st = live ? (i === 0 ? 'now' : i === 1 ? 'deck' : i === 2 ? 'hold' : '') : '';
+    const tag = { now: 'In pedana', deck: 'Si prepara', hold: 'Pronto' }[st] || '';
+    return sep + `<li class="ch-row ${st}"><span class="ch-pos">${i + 1}</span><span class="ch-nm">${tag ? `<em class="ch-tag">${tag}</em>` : ''}<b>${esc(x.l.name || 'Senza nome')}</b><small>${esc([x.l.team, 'Cart. ' + (x.l.lot ?? '—')].filter(Boolean).join(' · '))}</small></span><span class="ch-att">${LN[L]} ${x.n + 1}${x.rep ? ' · ripete' : ''}<small>${esc(rackTxt(x.l, L))}</small></span><span class="ch-w ${x.auto ? 'prop' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}<small>${x.w == null ? '' : 'kg'}</small></span></li>`;
+  }).join('')}</ol>${q.some(x => x.auto) ? '<p class="ch-note">In corsivo: peso proposto, ancora da confermare con il cartellino.</p>' : ''}`;
+}
+function vChiamata() {
+  const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk(), nf = nextFlight();
+  const soon = !!nf && (b.on || !q.length || q.length <= CH_SOON || q.every(x => x.n >= 2));
+  const nq = soon ? queue(nf[0], nf[1]) : [];
+  const head = `<header class="ch-h"><div><span class="ch-meet">${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(F))}</b>${c ? `<span class="ch-round">${c.n + 1}° giro · ${q.length} in attesa</span>` : ''}</div>${b.on ? `<div class="ch-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="ch-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
+  const cur = `<section class="ch-col"><h2>${q.length ? 'Ordine di ingresso' : `${LN[L]} · ${esc(flLabel(F))} completato`}</h2>${q.length ? chList(q, L, true) : ''}</section>`;
+  const next = nq.length ? `<section class="ch-col ch-nextg"><h2>Gruppo successivo <span>${LN[nf[0]]} · ${esc(flLabel(nf[1]))}</span></h2>${chList(nq, nf[0], false)}<p class="ch-note">Ordine provvisorio: segue le aperture dichiarate e può cambiare con i cambi peso.</p></section>` : '';
+  return `<div class="ch ${next ? 'two' : ''}">${banner()}${head}<div class="ch-body">${q.length ? cur : ''}${next}${!q.length && !next ? cur : ''}</div></div>`;
+}
 function vSpeaker() {
   const L = S.cur.lift, q = queue(), c = q[0], b = brk(), s = subject();
   const nx = q.slice(1, 3);
@@ -1158,7 +1181,7 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, controlli: vControlli, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   const fp = flipCapture();
