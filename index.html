@@ -788,8 +788,8 @@ input.brk-time{border:1px solid var(--grid);border-radius:10px;min-height:44px;w
 .ovk-title span{font-size:22px;font-weight:700;opacity:.95}
 /* risultati pubblici: tabelloni flight */
 .board h3{margin-bottom:8px}
-.pubb td.att-p.ok{background:color-mix(in srgb,#2e9b4f 18%,transparent);font-weight:700}
-.pubb td.att-p.ko{background:color-mix(in srgb,#d7262b 15%,transparent);text-decoration:line-through;color:var(--mute)}
+.res-t td.att-p.ok,.pubb td.att-p.ok{background:color-mix(in srgb,#2e9b4f 18%,transparent);font-weight:700}
+.res-t td.att-p.ko,.pubb td.att-p.ko{background:color-mix(in srgb,#d7262b 15%,transparent);text-decoration:line-through;color:var(--mute)}
 .pubb tr.cur td{background:light-dark(#f1f0ec,#24272b);font-weight:600}.pubb tr.cur td:first-child{box-shadow:inset 4px 0 0 #d7262b}
 .pubb td .tries{display:block;margin:0}
 @media(max-width:600px){.pubb{min-width:720px}}
@@ -1027,6 +1027,7 @@ tr.tt-dragging td{opacity:.45}tr.tt-over-a td{box-shadow:inset 0 3px 0 #d7262b}t
 .tt-t td.sr{text-align:center;padding:4px 8px!important;overflow:visible!important}
 .tt-del{display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:84px;height:28px!important;min-height:28px!important;margin:0;padding:0 10px!important;border-radius:999px;border:1px solid light-dark(#e3c3c4,#5a2a2d);background:transparent;color:var(--bad);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;box-sizing:border-box}
 .tt-del:hover{background:light-dark(#fde3e4,#3a1d1f)}.tt-del.arm{background:#d7262b;border-color:#d7262b;color:#fff}
+.res-t td.res-b,.res-t th.res-b{border-right:2px solid var(--grid)}.res-t td.att-p s{text-decoration-thickness:1.5px}
 .org-pr{display:none}
 @media print{
   .org-pr{display:block;font-family:var(--f);color:#000}.org-pr h1{font-size:18pt;margin:0 0 2pt}.org-pr p{margin:0 0 10pt;color:#444;font-size:10pt}
