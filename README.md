@@ -73,6 +73,12 @@ Chi apre `/risultati` con l'account dell'organizzatore vede invece la versione i
 
 Stima per una gara di 200 atleti in 3 giorni con circa 10 schermi di staff: circa 1 KB per schermo a ogni alzata, meno di 0,1 GB di traffico in tutto.
 
+### Staff (Meet Director, desk, speaker)
+
+Lo staff non usa l'account dell'organizzatore. In **Impostazioni → Staff** c'è il PIN staff (8 cifre): lo staff apre il link della regia (`/g/<gara>`), scrive nome e ruolo e il PIN, e RecMeet crea un accesso anonimo valido solo su quel dispositivo. Lo staff può fare tutto in regia e vede i dati privati degli atleti; eliminare la gara, cambiare i PIN e gestire lo staff restano all'organizzatore, che può togliere una persona in qualsiasi momento (esce dalla regia entro circa 20 secondi). Dopo 8 PIN sbagliati in 10 minuti l'indirizzo viene bloccato per 10 minuti, come per i giudici.
+
+Per attivarlo: esegui `supabase/aggiornamento-2026-11-30-staff.sql` e in Supabase → Authentication → Sign In / Providers attiva **Allow anonymous sign-ins**.
+
 ## Messa online
 
 1. **Database.** Su Supabase apri SQL Editor → New query, incolla tutto `supabase/schema.sql` e premi Run. Se il database esisteva già, basta eseguire gli script in `supabase/aggiornamento-*.sql` non ancora eseguiti.

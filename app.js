@@ -35,7 +35,8 @@ function sample(name) {
 }
 
 /* ---------- stato ---------- */
-let session = null, meet = null, S = blank(), V = {}, ownerPin = null, channel = null;
+let session = null, meet = null, S = blank(), V = {}, ownerPin = null, staffPin = null, staffList = null, channel = null;
+let staffF = { msg: '', busy: false };
 let stat = 'Collegamento…', statOk = false, hist = [], arm = null, lastShow = false, writing = false, dirty = false;
 let home = { tab: 'login', msg: '', ok: false, meets: null, busy: false, recovery: false };
 let lcBusy = false, jmsg = '', loadErr = '', clkEdit = false, rf = 'all', awEdit = null, impMsg = '', lcData = null, lcRep = null;
@@ -48,7 +49,10 @@ let af = { q: '', st: 'all', fl: '', sx: '', dv: '', tm: '' };
 const EYE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 
-const isOwner = () => !!(session && meet && session.user.id === meet.owner);
+// isOwner = può lavorare in regia (organizzatore o staff); isBoss = solo l'organizzatore (elimina gara, PIN, staff)
+const isBoss = () => !!(session && meet && session.user.id === meet.owner);
+const isOwner = () => isBoss() || !!(session && meet && meet.staff);
+const isAnon = () => !!(session && session.user.is_anonymous);
 const evs = () => S.meet.events === 'B' ? ['B'] : S.meet.events === 'D' ? ['D'] : ['S', 'B', 'D'];
 const findL = id => S.lifters.find(l => l.id === id);
 // flight = sessione di gara + gruppo: chiave "sessione-flight" (es. "2-1"); l'ordine è sempre cronologico: sessione 1 flight 1, 2, 3, poi sessione 2…
@@ -264,14 +268,16 @@ async function resync() {
 
 async function loadMeet(slug) {
   unsubscribe(); pubStop();
-  meet = null; V = {}; ownerPin = null; hist = []; loadErr = ''; S = blank(); synced = new Map(); syncedMeta = ''; lastSeen = '';
+  meet = null; V = {}; ownerPin = null; staffPin = null; staffList = null; hist = []; loadErr = ''; S = blank(); synced = new Map(); syncedMeta = ''; lastSeen = '';
   render();
   // pubblico senza account sulla classifica: non tocca il database, solo la copia in cache
   if (R.v === 'risultati' && !session) { pubStart(slug); return; }
   const { data, error } = await sb.from('meets').select('id,slug,owner,state').eq('slug', slug).maybeSingle();
   if (error) { loadErr = 'Non riesco a raggiungere il database: ' + error.message; render(); return; }
   if (!data) { loadErr = 'Gara non trovata. Controlla l’indirizzo.'; render(); return; }
-  meet = { id: data.id, slug: data.slug, owner: data.owner };
+  meet = { id: data.id, slug: data.slug, owner: data.owner, staff: false };
+  // staff della gara: entrato con il PIN staff (vedi supabase/aggiornamento-2026-11-30-staff.sql)
+  if (session && session.user.id !== data.owner) { const st = await sb.from('meet_staff').select('user_id').eq('meet_id', data.id).eq('user_id', session.user.id).maybeSingle(); meet.staff = !st.error && !!st.data; }
   const st = data.state || {};
   const { data: rows } = await sb.from('lifters').select('id,data,updated_at').eq('meet_id', meet.id);
   S = Object.assign(blank(), metaOf(st), { lifters: [] });
@@ -301,7 +307,18 @@ async function loadMeet(slug) {
   else if (!(onlyVisible() && document.hidden)) subscribe();
   render();
 }
-async function loadPin() { const { data } = await sb.from('meet_secrets').select('judge_pin').eq('meet_id', meet.id).maybeSingle(); ownerPin = data ? data.judge_pin : null; render(); }
+async function loadPin() {
+  let r = await sb.from('meet_secrets').select('judge_pin,staff_pin').eq('meet_id', meet.id).maybeSingle();
+  if (r.error) r = await sb.from('meet_secrets').select('judge_pin').eq('meet_id', meet.id).maybeSingle(); // database senza l'aggiornamento staff
+  ownerPin = r.data ? r.data.judge_pin : null; staffPin = r.data && r.data.staff_pin ? r.data.staff_pin : null; render();
+}
+async function loadStaff() { if (!meet || !isBoss()) return; const { data, error } = await sb.from('meet_staff').select('user_id,label,t').eq('meet_id', meet.id).order('t'); staffList = error ? [] : data || []; render(); }
+// lo staff controlla ogni 20 s di essere ancora nello staff: se l'organizzatore lo toglie, esce dalla regia
+setInterval(async () => {
+  if (!meet || !meet.staff || isBoss() || document.hidden) return;
+  const { data, error } = await sb.from('meet_staff').select('user_id').eq('meet_id', meet.id).eq('user_id', session.user.id).maybeSingle();
+  if (!error && !data && meet && meet.staff) { meet.staff = false; staffF.msg = 'L’organizzatore ti ha tolto dallo staff di questa gara.'; unsubscribe(); jLeave(); render(); }
+}, 20000);
 document.addEventListener('visibilitychange', () => {
   if (pub.on) { if (document.hidden) { clearTimeout(pub.timer); pub.timer = 0; } else if (!pub.timer && !pub.busy) pubFetch(); return; }
   if (!meet || !onlyVisible()) return;
@@ -452,11 +469,11 @@ const ACT = {
   },
   sample: () => mutate(() => { S = Object.assign(sample(S.meet.name), { upd: S.upd }); }),
   reset: () => { if (arm !== 'reset') { arm = 'reset'; render(); return; } arm = null; mutate(() => { S = blank(S.meet.name); }); },
-  delmeet: async () => { if (arm !== 'delmeet') { arm = 'delmeet'; render(); return; } arm = null; const { error } = await sb.from('meets').delete().eq('id', meet.id); if (!error) { meet = null; home.meets = null; nav('/'); } else setStat('Eliminazione non riuscita'); },
+  delmeet: async () => { if (!isBoss()) return; if (arm !== 'delmeet') { arm = 'delmeet'; render(); return; } arm = null; const { error } = await sb.from('meets').delete().eq('id', meet.id); if (!error) { meet = null; home.meets = null; nav('/'); } else setStat('Eliminazione non riuscita'); },
   exp: async (v, b) => { try { await navigator.clipboard.writeText(JSON.stringify(S)); b.textContent = 'Copiato'; } catch (e) { $('#json').value = JSON.stringify(S); b.textContent = 'Copia dal riquadro sotto'; } },
   imp: () => { try { const d = JSON.parse($('#json').value); if (!Array.isArray(d.lifters)) throw 0; mutate(() => { S = Object.assign(blank(), d); }); } catch (e) { $('#jmsg').textContent = 'Il testo non è un backup RecMeet valido.'; } },
   copy: async (v, b) => { try { await navigator.clipboard.writeText(v); b.textContent = 'Copiato'; setTimeout(() => { b.textContent = 'Copia'; }, 1500); } catch (e) { b.textContent = 'Selezionalo e copia'; } },
-  newpin: async () => { const p = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); const { error } = await sb.from('meet_secrets').update({ judge_pin: p }).eq('meet_id', meet.id); if (!error) { ownerPin = p; render(); } },
+  newpin: async () => { if (!isBoss()) return; const p = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'); const { error } = await sb.from('meet_secrets').update({ judge_pin: p }).eq('meet_id', meet.id); if (!error) { ownerPin = p; render(); } },
   vote: (v, b) => { const c = queue()[0]; if (!c || seatBusy()) return; sendVote(R.seat, { k: key(c.l, S.cur.lift, c.n), v: +v, c: b.dataset.c || null }); },
   unvote: () => sendVote(R.seat, { k: null, v: null, c: null }),
   pdoc: v => { pr.doc = v; render(); },
@@ -476,6 +493,9 @@ const ACT = {
   pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
+  newspin: async () => { if (!isBoss()) return; const p = String(Math.floor(Math.random() * 1e8)).padStart(8, '0'); const { error } = await sb.from('meet_secrets').update({ staff_pin: p }).eq('meet_id', meet.id); if (!error) { staffPin = p; toast('Nuovo PIN staff: chi è già dentro resta dentro, i nuovi devono usare questo.'); render(); } },
+  staffdel: async v => { if (!isBoss()) return; if (arm !== 'sd' + v) { arm = 'sd' + v; render(); return; } arm = null; const { error } = await sb.from('meet_staff').delete().eq('meet_id', meet.id).eq('user_id', v); if (error) toast('Non riesco a togliere questa persona: ' + error.message); loadStaff(); },
+  staffleave: async () => { if (!meet || !meet.staff) return; if (arm !== 'sleave') { arm = 'sleave'; render(); return; } arm = null; await sb.from('meet_staff').delete().eq('meet_id', meet.id).eq('user_id', session.user.id); if (isAnon()) await sb.auth.signOut(); meet.staff = false; unsubscribe(); jLeave(); nav('/g/' + meet.slug); },
   forgot: async () => {
     const em = ($('#em') || {}).value; if (!em) { home.msg = 'Scrivi prima la tua email.'; home.ok = false; render(); return; }
     const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/' });
@@ -535,7 +555,7 @@ const backLink = () => '';
 
 /* ---------- schermate ---------- */
 function topbar(tabs) {
-  return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session ? `<span class="user">${esc(session.user.email)}<button data-act="logout">Esci</button></span>` : ''}</header>`;
+  return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
   const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['impostazioni', 'Impostazioni']];
@@ -549,7 +569,7 @@ function vHome() {
   const pw = (id, ac) => `<span class="pw"><input id="${id}" type="password" autocomplete="${ac}" minlength="8" required><button type="button" class="eye" data-act="pweye" aria-label="Mostra password" aria-pressed="false">${EYE}</button></span>`;
   const logo = '<picture><source srcset="/recmeet-logo.png" media="(prefers-color-scheme: dark)"><img class="auth-logo" src="/recmeet-logo-dark.png" alt="RecMeet" width="453" height="96"></picture>';
   if (home.recovery) return `<main class="auth-page">${logo}<form class="auth" id="f-newpass"><label>Nuova password${pw('np', 'new-password')}</label><button class="primary">Salva password</button>${msg}</form></main>`;
-  if (!session) {
+  if (!session || isAnon()) {
     const login = home.tab === 'login';
     return `<main class="auth-page">${logo}<form class="auth" id="f-auth">
     <label>Email<input id="em" type="email" autocomplete="email" required></label><label>Password${pw('pw', login ? 'current-password' : 'new-password')}</label>
@@ -921,9 +941,18 @@ function vSchermi() {
     ['Pubblico', [['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, anche da telefono', IC.globe]]],
   ];
   return shell(`<div class="ap-page"><header class="ap-head"><h1>Schermi</h1><p>Ogni schermata ha il suo indirizzo. “Apri” la apre in una nuova finestra; “Copia” ti dà il link da incollare in OBS o da mandare.</p></header>
-  <div class="ap-pin"><div><span class="ap-k">PIN dei giudici</span><span class="pin">${esc(ownerPin || '······')}</span><span class="note">Ogni postazione accetta un solo dispositivo; quando il giudice esce dalla sua schermata deve reinserire il PIN.</span></div><button class="ap-btn" data-act="newpin">Genera nuovo PIN</button></div>
+  <div class="ap-pin"><div><span class="ap-k">PIN dei giudici</span><span class="pin">${esc(ownerPin || '······')}</span><span class="note">Ogni postazione accetta un solo dispositivo; quando il giudice esce dalla sua schermata deve reinserire il PIN.</span></div>${isBoss() ? '<button class="ap-btn" data-act="newpin">Genera nuovo PIN</button>' : ''}</div>
   ${G.map(([t, rows]) => `<h2 class="ap-sec">${t}</h2><ul class="ap-list">${rows.map(([h, ti, d, ic]) => { const js = h.startsWith('giudice/') ? +h.split('/')[1] : 0, hd = js ? seatHolder(js) : null, n = js ? jpres.filter(x => +x.seat === js).length : 0; return `<li><span class="ap-ic">${ic}</span><div class="ap-tx"><b>${ti}${js ? ` <span class="jst ${hd ? 'on' : ''}">${hd ? `collegato da ${Math.max(1, Math.round((Date.now() - hd.t) / 60000))} min${n > 1 ? ` · ${n - 1} in attesa` : ''}` : 'libero'}</span>` : ''}</b><span>${d}</span><code>${esc(full(h))}</code></div><div class="ap-act">${js && hd ? `<button class="ap-btn red" data-act="jkick" data-v="${js}" title="Fa uscire il dispositivo collegato come Giudice ${js}: dovrà reinserire il PIN">Fai uscire</button>` : ''}<button class="ap-btn" data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="ap-btn blue" href="${href(h)}" target="_blank" rel="noopener">Apri ↗</a></div></li>`; }).join('')}</ul>`).join('')}
   <h2 class="ap-sec">Velocità della classifica pubblica</h2><div class="ap-list ap-pad"><div class="seg ap-seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale di regia, giudici e overlay. Con molto traffico i telefoni rallentano da soli; Lento e Minimo servono solo per ridurlo ancora.</p></div></div>`);
+}
+// staff della gara: l'organizzatore vede PIN ed elenco, lo staff può uscire
+function staffCard() {
+  if (!isBoss()) return meet && meet.staff ? `<section class="card"><h3>Staff</h3><p class="note">Sei entrato in questa gara come staff con il PIN: puoi lavorare in regia come l’organizzatore, tranne eliminare la gara e gestire lo staff.</p><button class="danger ${arm === 'sleave' ? 'arm' : ''}" data-act="staffleave">${arm === 'sleave' ? 'Conferma: esci dallo staff' : 'Esci dallo staff'}</button></section>` : '';
+  if (staffList == null) { staffList = []; loadStaff(); }
+  const when = t => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return `<section class="card"><h3>Staff</h3>
+  ${staffPin ? `<div class="ap-pin"><div><span class="ap-k">PIN staff</span><span class="pin">${esc(staffPin)}</span><span class="note">Dallo al Meet Director, al desk e allo speaker insieme al link della regia: <code>${esc(location.origin + '/g/' + meet.slug)}</code>. Chi entra può fare tutto in regia e vede anche i dati privati degli atleti, ma non può eliminare la gara né gestire lo staff.</span></div><div class="row" style="margin:0"><button class="ap-btn" data-act="copy" data-v="${esc('Regia ' + (S.meet.name || '') + ': ' + location.origin + '/g/' + meet.slug + ' · PIN staff ' + staffPin)}">Copia</button><button class="ap-btn" data-act="newspin">Genera nuovo PIN</button></div></div>` : '<p class="note">Per far entrare lo staff con un PIN serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-staff.sql</b> in Supabase → SQL Editor e attiva “Allow anonymous sign-ins” in Authentication, poi ricarica la pagina.</p>'}
+  ${staffList.length ? `<table class="grid"><thead><tr><th>Nome e ruolo</th><th>Entrato</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${staffList.map(x => `<tr><td>${esc(x.label || 'Senza nome')}</td><td>${esc(when(x.t))}</td><td class="sr"><button class="del ${arm === 'sd' + x.user_id ? 'arm' : ''}" data-act="staffdel" data-v="${esc(x.user_id)}">${arm === 'sd' + x.user_id ? 'Conferma' : 'Togli'}</button></td></tr>`).join('')}</tbody></table><p class="note">Chi togli esce dalla regia entro una ventina di secondi. Cambiare il PIN non fa uscire chi è già dentro: serve “Togli”.</p>` : (staffPin ? '<p class="note">Nessuno dello staff è ancora entrato.</p>' : '')}</section>`;
 }
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
@@ -931,8 +960,9 @@ function vImpost() {
   <section class="card"><h3>Classifica a squadre</h3><div class="grid2"><label>Classifiche<select id="m-teamMode" data-m="teamMode"><option value="sex" ${m.teamMode !== 'all' ? 'selected' : ''}>Separate: donne e uomini</option><option value="all" ${m.teamMode === 'all' ? 'selected' : ''}>Unica per tutti</option></select></label><label>Posizioni con punti propri (1–50)<input id="tp-len" data-tplen type="number" min="1" max="50" value="${teamPts().length}"></label><label>Punti a ogni altro atleta con il totale<input id="m-teamRest" data-tnum="teamRest" inputmode="decimal" value="${esc(teamRest())}"></label><label>Atleti che contano per squadra (0 = tutti)<input id="m-teamMax" data-tnum="teamMax" type="number" min="0" max="99" value="${esc(teamMax())}"></label></div>
   <div class="tpts">${teamPts().map((x, i) => `<label><span>${i + 1}°</span><input id="tp-${i}" data-tp="${i}" inputmode="decimal" value="${esc(x)}" aria-label="Punti per il ${i + 1}° posto"></label>`).join('')}</div>
   <div class="row"><button data-act="tpreset">Ripristina punteggio IPF (12-9-8-7-6-5-4-3-2, poi 1; migliori 5)</button></div><p class="note">Ogni atleta porta alla sua squadra i punti della posizione raggiunta nella propria categoria (sesso, classic/equipped, divisione e peso). La squadra è quella scritta nella tabella Atleti.</p></section>
+  ${staffCard()}
   <section class="card"><h3>Dati e backup</h3><div class="row" style="margin-top:0"><button data-act="exp">Copia backup della gara</button><button data-act="sample">Carica atleti di esempio</button><button class="danger ${arm === 'reset' ? 'arm' : ''}" data-act="reset">${arm === 'reset' ? 'Conferma: svuota tutto' : 'Svuota gara'}</button></div><p class="note">Per ripristinare un backup incollalo qui sotto.</p><textarea id="json" placeholder="Incolla qui il backup"></textarea><div class="row"><button data-act="imp">Ripristina backup</button><span id="jmsg" class="note"></span></div></section>
-  <section class="card"><h3>Elimina gara</h3><p class="note">Cancella definitivamente la gara, i suoi atleti e i risultati. Non si può annullare.</p><button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina questa gara'}</button></section>`);
+  ${isBoss() ? `<section class="card"><h3>Elimina gara</h3><p class="note">Cancella definitivamente la gara, i suoi atleti e i risultati. Non si può annullare.</p><button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina questa gara'}</button></section>` : ''}`);
 }
 const nextLabel = () => { const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock(); return nb ? `${LN[nb[0]]} · ${flLabel(nb[1])}` : ''; };
 function vTab() {
@@ -1101,7 +1131,9 @@ function boardHTML(L, F, title) {
 // blocco successivo in ordine cronologico
 function nextFlight() { const b = blocks(), k = b.findIndex(([L, F]) => L === S.cur.lift && F === S.cur.flight); return k >= 0 && k < b.length - 1 ? b[k + 1] : null; }
 const vPub = () => { const c = queue()[0], b = brk(), nf = nextFlight(); return `<header class="pub-h"><h1>${esc(S.meet.name)}</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${b.on ? `<span class="live">${esc(b.label)} · si riprende tra <span data-brk-clock>${clkL(brkMs())}</span></span>` : c ? `<span class="live">● In pedana: ${esc(c.l.name)} · ${LN[S.cur.lift]} ${esc(fmt(c.w))} kg</span>` : ''}${pubStatus()}</header><main class="wrap">${S.lifters.length ? boardHTML(S.cur.lift, S.cur.flight, `In pedana · ${LN[S.cur.lift]} · ${esc(flLabel(S.cur.flight))}`) + (nf ? boardHTML(nf[0], nf[1], `A seguire · ${LN[nf[0]]} · ${esc(flLabel(nf[1]))}`) : '') : '<div class="card empty"><h2>Nessun atleta</h2></div>'}</main>`; };
-const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><p class="lead">${session ? 'Questa gara appartiene a un altro account.' : 'Per gestire la gara accedi con l’account dell’organizzatore.'}</p><div class="row">${session ? '' : '<a href="/"><button class="primary">Accedi</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
+const vNoAccess = () => topbar() + `<main class="home"><h1>Regia riservata</h1><p class="lead">${session && !isAnon() ? 'Questa gara appartiene a un altro account.' : 'Per gestire la gara accedi con l’account dell’organizzatore.'} Se fai parte dello staff (Meet Director, desk, speaker), entra con il PIN staff che ti ha dato l’organizzatore.</p>
+  <form class="card auth" id="f-staff"><h3 style="margin:0">Entra come staff</h3><label>Il tuo nome e ruolo<input id="sf-n" required maxlength="60" autocomplete="name" value="${esc(staffF.name || '')}" placeholder="Marco · Meet Director"></label><label>PIN staff<input id="sf-p" required inputmode="numeric" autocomplete="off" maxlength="8" pattern="\\d{8}" placeholder="8 cifre"></label><button class="primary" ${staffF.busy ? 'disabled' : ''}>Entra nella regia</button>${staffF.msg ? `<p class="msg">${esc(staffF.msg)}</p>` : ''}</form>
+  <div class="row">${session && !isAnon() ? '' : '<a href="/"><button>Accedi come organizzatore</button></a>'}<a href="${href('risultati')}"><button>Vedi i risultati</button></a><a href="${href('tabellone')}"><button>Tabellone</button></a></div></main>`;
 
 function render() {
   if (S.cur && !/^\d+-\d+$/.test(S.cur.flight || '')) S.cur.flight = migFl(S.cur.flight);
@@ -1181,7 +1213,19 @@ document.addEventListener('input', e => { const d = e.target.dataset || {}; if (
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
-  if (f.id === 'f-auth') {
+  if (f.id === 'f-staff') {
+    const label = $('#sf-n').value.trim(), pin = $('#sf-p').value.trim(); if (!label || !pin || !meet) return;
+    staffF = { msg: '', busy: true, name: label }; render();
+    try {
+      // senza account: accesso anonimo valido solo su questo dispositivo
+      if (!session) { const a = await sb.auth.signInAnonymously(); if (a.error) throw new Error(/anonymous/i.test(a.error.message) ? 'L’accesso staff non è ancora attivo: l’organizzatore deve attivare gli accessi anonimi in Supabase.' : a.error.message); session = a.data.session; }
+      const { data, error } = await sb.rpc('claim_staff', { p_meet: meet.id, p_pin: pin, p_label: label });
+      if (error) throw new Error(/claim_staff/.test(error.message) ? 'L’accesso staff non è ancora attivo: manca l’aggiornamento del database.' : error.message);
+      if (data === 'pin') throw new Error('PIN staff non corretto.');
+      if (data !== 'ok') throw new Error('Accesso non riuscito, riprova.');
+      staffF = { msg: '', busy: false, name: label }; loadMeet(meet.slug); return;
+    } catch (err) { staffF = { msg: err.message || 'Accesso non riuscito', busy: false, name: label }; render(); }
+  } else if (f.id === 'f-auth') {
     const email = $('#em').value.trim(), password = $('#pw').value;
     home.busy = true; home.msg = ''; render();
     const r = home.tab === 'login' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + '/' } });
@@ -1258,7 +1302,7 @@ sb.auth.onAuthStateChange((ev, s) => {
   const was = session && session.user.id;
   session = s;
   if (ev === 'PASSWORD_RECOVERY') { home.recovery = true; home.msg = ''; }
-  if ((s && s.user.id) !== was) home.meets = null;
+  if ((s && s.user.id) !== was) { home.meets = null; if (meet) meet.staff = false; } // cambio di account: lo staff va ricontrollato
   // fuori dal callback: Supabase sconsiglia chiamate al database qui dentro
   setTimeout(() => { if (meet && pub.on && s && (!meet.owner || s.user.id === meet.owner)) { loadMeet(meet.slug); return; } if (meet && isOwner() && !ownerPin) loadPin(); render(); checkVotes(); }, 0);
 });
