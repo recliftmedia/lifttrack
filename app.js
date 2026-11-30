@@ -981,7 +981,7 @@ function vImpost() {
     + row('Atleti di esempio', 'Carica una gara finta per provare tutte le schermate.', '<button data-act="sample">Carica</button>');
   const danger = row('Svuota gara', 'Toglie tutti gli atleti e i risultati, la gara resta.', `<button class="danger ${arm === 'reset' ? 'arm' : ''}" data-act="reset">${arm === 'reset' ? 'Conferma: svuota tutto' : 'Svuota'}</button>`)
     + (isBoss() ? row('Elimina gara', 'Cancella per sempre la gara, gli atleti e i risultati. Non si può annullare.', `<button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina'}</button>`) : '');
-  return shell(`<div class="ap-page"><header class="ap-head"><h1>Impostazioni</h1><p>Dati della gara, punteggio a squadre, staff e backup.</p></header>
+  return shell(`<div class="ap-page st-page"><header class="ap-head"><h1>Impostazioni</h1><p>Dati della gara, punteggio a squadre, staff e backup.</p></header>
   ${sec('Gara', gara)}${sec('Classifica a squadre', team)}${sec('Staff', staff)}${sec('Su questo dispositivo', dev)}${sec('Dati e backup', backup)}${sec('Zona pericolosa', danger, 'danger-box')}</div>`);
 }
 const nextLabel = () => { const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock(); return nb ? `${LN[nb[0]]} · ${flLabel(nb[1])}` : ''; };
