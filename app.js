@@ -1499,6 +1499,16 @@ document.addEventListener('paste', e => {
   toast(`${Math.min(vals.length, ins.length - k)} nomi incollati`);
 });
 document.addEventListener('toggle', e => { const t = e.target; if (t.tagName === 'DETAILS' && t.id) { if (t.open) openDetails.add(t.id); else openDetails.delete(t.id); } }, true);
+// orari: si scrivono solo le cifre (0930) e i due punti compaiono da soli (09:30); con 4 cifre si passa a "Fine"
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('tmi')) return;
+  const dg = t.value.replace(/\D/g, '').slice(0, 4), v = dg.length > 2 ? dg.slice(0, 2) + ':' + dg.slice(2) : dg;
+  if (v !== t.value) { t.value = v; try { t.setSelectionRange(v.length, v.length); } catch (x) {} }
+  if (dg.length === 4 && e.inputType && e.inputType.startsWith('insert')) {
+    const d = t.dataset.tt || t.dataset.orgh, nx = d && d.endsWith('|a') ? document.querySelector(`[data-${t.dataset.tt ? 'tt' : 'orgh'}="${d.slice(0, -1)}b"]`) : null;
+    if (nx) { nx.focus(); nx.select(); }
+  }
+}, true);
 document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.af === 'q') { af.q = e.target.value; render(); } else if (d.cf === 'q') { cf.q = e.target.value; render(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault();
