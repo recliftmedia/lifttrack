@@ -1336,7 +1336,7 @@ function vOvTimer() {
 }
 function vJudge(seat) {
   const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
-  const head = `<header><b>Giudice ${seat}</b> · ${pos} · ${esc(S.meet.name)}${!isOwner() && judgePin() ? '<button class="jd-out" data-act="jout">Esci</button>' : ''}</header>`;
+  const head = `<header><b>Giudice ${seat}</b> <span class="jd-pos">${pos}</span>${!isOwner() && judgePin() ? '<button class="jd-out" data-act="jout">Esci</button>' : ''}</header>`;
   if (!isOwner() && judgePin() && seatBusy()) return `<div class="jd">${head}<div class="jd-busy"><b>Postazione già in uso</b><p>Il Giudice ${seat} è collegato da un altro dispositivo. Un solo dispositivo per postazione: chiedi alla regia di farlo uscire, poi riprova.</p><button data-act="jout">Esci</button></div></div>`;
   if (!judgePin()) {
     if (isOwner()) return `${backLink()}<div class="jd">${head}<p>Caricamento del PIN…</p></div>`;
