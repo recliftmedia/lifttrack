@@ -140,8 +140,8 @@ const teamMax = () => S.meet.teamMax == null ? 5 : Math.max(0, Math.round(+S.mee
 const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe', 'staff', 'programma'];
-const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'programma', 'staff', 'impostazioni'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe', 'staff', 'programma', 'giudici'];
+const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'giudici', 'stampe', 'programma', 'staff', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
   if (p[0] !== 'g' || !p[1]) return { home: true };
@@ -588,7 +588,7 @@ function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
-  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['programma', 'Timetable'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
+  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['giudici', 'Giudici'], ['stampe', 'Stampe'], ['programma', 'Timetable'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
   return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${privWarn()}${inner}</main>`;
 }
 const privWarn = () => isOwner() && meet && !privOK ? '<div class="warnbar">Per tenere privati data di nascita, tessera, spunte e note serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-privacy-pin.sql</b> in Supabase → SQL Editor, poi ricarica la pagina.</div>' : '';
@@ -995,13 +995,22 @@ function vSchermi() {
   const G = [
     ['Diretta e OBS', [['overlay', 'Overlay atleta', 'Fascia in basso su sfondo trasparente · Sorgente browser 1920 × 1080', IC.cast], ['overlay-classifica', 'Overlay top 10', 'Classifica live della categoria in pedana, con la proiezione dell’atleta sul bilanciere', IC.list], ['overlay-timer', 'Overlay timer', 'Conto alla rovescia della pausa e cosa viene dopo; visibile solo durante la pausa', IC.cast], ['overlay-verde', 'Overlay su verde', 'Stessa fascia su verde, per la cattura finestra con chroma key', IC.key]]],
     ['Sala', [['tabellone', 'Tabellone', 'Pubblico, speaker e commentatori: atleta, peso, dischi, luci, orologio e pause', IC.screen], ['chiamata', 'Ordine di chiamata', 'Per il backstage e il riscaldamento: chi è in pedana, chi si prepara e tutto l’ordine di ingresso, con rack. A fine gruppo compare anche il gruppo successivo', IC.screen], ['speaker', 'Speaker', 'Da proiettare: chi è in pedana e con quanti kg, chi si prepara e chi viene dopo, con il minuto', IC.screen]]],
-    ['Giudici', [['giudice/1', 'Giudice 1', 'Laterale sinistro · dal telefono, con PIN', IC.phone], ['giudice/2', 'Giudice 2', 'Centrale · dal telefono, con PIN', IC.phone], ['giudice/3', 'Giudice 3', 'Laterale destro · dal telefono, con PIN', IC.phone]]],
     ['Pubblico', [['risultati', 'Risultati live', 'Classifiche per pubblico e atleti, anche da telefono', IC.globe]]],
   ];
   return shell(`<div class="ap-page"><header class="ap-head"><h1>Schermi</h1><p>Ogni schermata ha il suo indirizzo. “Apri” la apre in una nuova finestra; “Copia” ti dà il link da incollare in OBS o da mandare.</p></header>
-  <div class="ap-pin"><div><span class="ap-k">PIN dei giudici</span><span class="pin">${esc(ownerPin || '······')}</span><span class="note">Ogni postazione accetta un solo dispositivo; quando il giudice esce dalla sua schermata deve reinserire il PIN.</span></div>${isBoss() ? '<button class="ap-btn" data-act="newpin">Genera nuovo PIN</button>' : ''}</div>
   ${G.map(([t, rows]) => `<h2 class="ap-sec">${t}</h2><ul class="ap-list">${rows.map(([h, ti, d, ic]) => { const js = h.startsWith('giudice/') ? +h.split('/')[1] : 0, hd = js ? seatHolder(js) : null, n = js ? jpres.filter(x => +x.seat === js).length : 0; return `<li><span class="ap-ic">${ic}</span><div class="ap-tx"><b>${ti}${js ? ` <span class="jst ${hd ? 'on' : ''}">${hd ? `collegato da ${Math.max(1, Math.round((Date.now() - hd.t) / 60000))} min${n > 1 ? ` · ${n - 1} in attesa` : ''}` : 'libero'}</span>` : ''}</b><span>${d}</span><code>${esc(full(h))}</code></div><div class="ap-act">${js && hd ? `<button class="ap-btn red" data-act="jkick" data-v="${js}" title="Fa uscire il dispositivo collegato come Giudice ${js}: dovrà reinserire il PIN">Fai uscire</button>` : ''}<button class="ap-btn" data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="ap-btn blue" href="${href(h)}" target="_blank" rel="noopener">Apri ↗</a></div></li>`; }).join('')}</ul>`).join('')}
   <h2 class="ap-sec">Velocità della classifica pubblica</h2><div class="ap-list ap-pad"><div class="seg ap-seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale di regia, giudici e overlay. Con molto traffico i telefoni rallentano da soli; Lento e Minimo servono solo per ridurlo ancora.</p></div></div>`);
+}
+// giudici: PIN, link di ogni postazione da copiare insieme al PIN, chi è collegato
+function vGiudici() {
+  const full = h => location.origin + href(h), P = ownerPin || '';
+  const seats = [[1, 'Giudice 1', 'Laterale sinistro'], [2, 'Giudice 2', 'Centrale · capo arbitro'], [3, 'Giudice 3', 'Laterale destro']];
+  const msg = (n, t) => `${t}: ${full('giudice/' + n)}\nPIN giudici: ${P}`;
+  const all = seats.map(([n, t]) => `${t}: ${full('giudice/' + n)}`).join('\n') + `\nPIN giudici: ${P}`;
+  const rows = seats.map(([n, t, d]) => { const hd = seatHolder(n), w = jpres.filter(x => +x.seat === n).length; return `<li><span class="ap-ic">${IC.phone}</span><div class="ap-tx"><b>${t} <span class="jst ${hd ? 'on' : ''}">${hd ? `collegato da ${Math.max(1, Math.round((Date.now() - hd.t) / 60000))} min${w > 1 ? ` · ${w - 1} in attesa` : ''}` : 'libero'}</span></b><span>${d} · dal telefono</span><code>${esc(full('giudice/' + n))}</code></div><div class="ap-act">${hd ? `<button class="ap-btn red" data-act="jkick" data-v="${n}" title="Fa uscire il dispositivo collegato come ${t}: dovrà reinserire il PIN">Fai uscire</button>` : ''}<button class="ap-btn" data-act="copy" data-v="${esc(msg(n, t))}">Copia link e PIN</button><a class="ap-btn blue" href="${href('giudice/' + n)}" target="_blank" rel="noopener">Apri ↗</a></div></li>`; }).join('');
+  return shell(`<div class="ap-page st-page"><header class="ap-head"><h1>Giudici</h1><p>Manda a ogni giudice il suo link con il PIN: dal telefono apre la sua postazione e vota.</p></header>
+  <h2 class="ap-sec">PIN dei giudici</h2><div class="ap-list st-box"><div class="st-in"><div class="stf"><span class="ap-k">PIN giudici</span><span class="pin">${esc(P || '······')}</span><div class="row stf-b"><button class="primary" data-act="copy" data-v="${esc(all)}">Copia i 3 link e il PIN</button>${isBoss() ? '<button data-act="newpin">Genera nuovo PIN</button>' : ''}</div><p class="note">Ogni postazione accetta un solo dispositivo; se il giudice esce dalla sua schermata deve reinserire il PIN. Con un nuovo PIN, chi è già collegato deve rientrare.</p></div></div></div>
+  <h2 class="ap-sec">Postazioni</h2><ul class="ap-list st-box">${rows}</ul></div>`);
 }
 // staff della gara: l'organizzatore vede PIN ed elenco, lo staff può uscire
 function staffCard() {
@@ -1392,7 +1401,7 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, staff: vStaff, programma: vProg, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, staff: vStaff, giudici: vGiudici, programma: vProg, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   const fp = flipCapture();
