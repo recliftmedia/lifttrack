@@ -850,7 +850,7 @@ function printDoc() {
   const ok = v => v ? '✓' : '';
   if (pr.doc === 'cartellini') {
     // bigliettini per le chiamate: nome, alzata, cartellino, i cinque riquadri (1, 2, 3 e i due cambi del terzo stacco), categoria e firma
-    const box = (l, i) => `<div class="ck"><div class="ck-n"><span>Cognome, nome</span><b>${l ? esc(l.name || '') : ''}</b></div>
+    const box = (l, i) => `<div class="slip"><div class="ck-n"><span>Cognome, nome</span><b>${l ? esc(l.name || '') : ''}</b></div>
       <div class="ck-m"><img src="/recmeet-logo-dark.png" alt="RecMeet"><div class="ck-l">${['Squat', 'Panca', 'Stacco'].map(x => `<span><i></i>${x}</span>`).join('')}</div><div class="ck-lot"><small>Cartellino</small><i>${l && l.lot != null ? esc(l.lot) : ''}</i></div></div>
       <div class="ck-a">${['1', '2', '3'].map(x => `<span><i></i>${x}</span>`).join('')}<em></em>${['3-1', '3-2'].map(x => `<span><i></i>${x}</span>`).join('')}</div>
       <div class="ck-f"><span>Cat. peso <b>${l && l.wc ? esc(l.wc === 'FC' ? 'FC' : l.wc + ' kg') : ''}</b></span><span>Firma <b></b></span></div></div>`;

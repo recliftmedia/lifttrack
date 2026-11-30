@@ -1000,7 +1000,7 @@ header.top{position:sticky;top:0;z-index:45}
 .ck-ctl{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 12px}
 .psec.cart{page:cart;background:#fff;color:#111}
 .ck-g{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;border-top:1px dashed #b5b5b5;border-left:1px dashed #b5b5b5;aspect-ratio:285/198;font-family:var(--f)}
-.ck{border-right:1px dashed #b5b5b5;border-bottom:1px dashed #b5b5b5;padding:3.2% 4% 3%;display:grid;grid-template-rows:auto 1fr auto auto;gap:4%;min-height:0;container-type:inline-size}
+.slip{border-right:1px dashed #b5b5b5;border-bottom:1px dashed #b5b5b5;padding:3.2% 4% 3%;display:grid;grid-template-rows:auto 1fr auto auto;gap:4%;min-height:0;container-type:inline-size}
 .ck-n{display:flex;align-items:baseline;gap:6px;font-size:3.6cqw}.ck-n span{font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.ck-n b{flex:1;border-bottom:1.2px solid #111;min-height:1.2em;font-size:1.4em;line-height:1;padding-left:4px}
 .ck-m{display:grid;grid-template-columns:30% 1fr 22%;align-items:center;gap:4%}
 .ck-m img{width:100%;height:auto;display:block}
@@ -1028,6 +1028,11 @@ tr.tt-dragging td{opacity:.45}tr.tt-over-a td{box-shadow:inset 0 3px 0 #d7262b}t
 .tt-del{display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:84px;height:28px!important;min-height:28px!important;margin:0;padding:0 10px!important;border-radius:999px;border:1px solid light-dark(#e3c3c4,#5a2a2d);background:transparent;color:var(--bad);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;box-sizing:border-box}
 .tt-del:hover{background:light-dark(#fde3e4,#3a1d1f)}.tt-del.arm{background:#d7262b;border-color:#d7262b;color:#fff}
 .res-t td.res-b,.res-t th.res-b{border-right:2px solid var(--grid)}.res-t td.att-p s{text-decoration-thickness:1.5px}
+.ctl-t td,.at td{vertical-align:middle}
+.ctl-t td.ck,.at td.ck{text-align:center;padding:0!important}
+.ctl-t td.ck input,.at td.ck input{width:18px;height:18px;margin:0;vertical-align:middle;accent-color:#2e9b4f;cursor:pointer}
+.at td.ck input.absck{accent-color:#d7262b}
+.ctl-t td.ck:has(input:checked){background:color-mix(in srgb,#2e9b4f 12%,transparent)}
 .org-pr{display:none}
 @media print{
   .org-pr{display:block;font-family:var(--f);color:#000}.org-pr h1{font-size:18pt;margin:0 0 2pt}.org-pr p{margin:0 0 10pt;color:#444;font-size:10pt}
