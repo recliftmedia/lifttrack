@@ -1025,9 +1025,8 @@ function ifValidRows(s) {
   const pos = x => x == null ? '—' : x + '°', kg = x => x ? fmt(x) : '—';
   const rows = [['Posizione', pos(rankWith(l, l)), pos(rankWith(l, c))]];
   const full = evs().every(x => best(c, x) > 0);
-  rows.push([full ? 'Totale' : 'Parziale', kg(subtotal(l)), kg(subtotal(c))]);
+  rows.push(['Totale', kg(subtotal(l)), kg(subtotal(c))]);
   if (full) rows.push(['IPF Points', gl(l) ? gl(l).toFixed(2) : '—', gl(c).toFixed(2)]);
-  if (+s.w > best(l, L)) rows.push([`Miglior ${LN[L].toLowerCase()}`, kg(best(l, L)), kg(+s.w)]);
   return rows;
 }
 function vOverlay() {
