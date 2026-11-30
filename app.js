@@ -140,8 +140,8 @@ const teamMax = () => S.meet.teamMax == null ? 5 : Math.max(0, Math.round(+S.mee
 const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe'];
-const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'impostazioni'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe', 'staff'];
+const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'staff', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
   if (p[0] !== 'g' || !p[1]) return { home: true };
@@ -511,6 +511,9 @@ const ACT = {
   pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
+  orgprint: () => { const t = document.title; document.title = (S.meet.name || 'Gara') + ' - Staff'; window.print(); document.title = t; },
+  orgcopy: () => mutate(() => { const o = orgOf(), c = Object.assign({}, o.c || {}), ss = orgSess(); for (const k in c) { const [r, i, n] = k.split('|'); if (+n !== ss[0] || !c[k]) continue; ss.slice(1).forEach(x => { const kk = `${r}|${i}|${x}`; if (!c[kk]) c[kk] = c[k]; }); } S.org = Object.assign({}, o, { c }); }),
+  orgdel: v => mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: (o.x || []).filter(x => x.k !== v), c: Object.fromEntries(Object.entries(o.c || {}).filter(([k]) => !k.startsWith(v + '|'))) }); }),
   glift: v => { const [f, x] = v.split('|'); gLift[f] = x; render(); },
   showabs: () => { af.st = af.st === 'absent' ? 'all' : 'absent'; render(); },
   newspin: async () => { if (!isBoss()) return; const p = String(Math.floor(Math.random() * 1e8)).padStart(8, '0'); const { error } = await sb.from('meet_secrets').update({ staff_pin: p }).eq('meet_id', meet.id); if (!error) { staffPin = p; toast('Nuovo PIN staff: chi è già dentro resta dentro, i nuovi devono usare questo.'); render(); } },
@@ -578,7 +581,7 @@ function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
-  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['impostazioni', 'Impostazioni']];
+  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
   return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${privWarn()}${inner}</main>`;
 }
 const privWarn = () => isOwner() && meet && !privOK ? '<div class="warnbar">Per tenere privati data di nascita, tessera, spunte e note serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-privacy-pin.sql</b> in Supabase → SQL Editor, poi ricarica la pagina.</div>' : '';
@@ -987,6 +990,34 @@ function staffCard() {
   return `  ${staffPin ? `<div class="stf"><span class="ap-k">PIN staff</span><span class="pin">${esc(staffPin)}</span><code>${esc(location.origin + '/g/' + meet.slug)}</code><div class="row stf-b"><button class="primary" data-act="copy" data-v="${esc(location.origin + '/g/' + meet.slug + '\nPIN staff: ' + staffPin)}">Copia link e PIN</button><button data-act="newspin">Genera nuovo PIN</button></div><p class="note">Manda il messaggio copiato al Meet Director, al desk e allo speaker: aprono il link e scrivono il PIN. Chi entra può fare tutto in regia e vede anche i dati privati degli atleti, ma non può eliminare la gara né gestire lo staff.</p></div>` : '<p class="note">Per far entrare lo staff con un PIN serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-staff.sql</b> in Supabase → SQL Editor e attiva “Allow anonymous sign-ins” in Authentication, poi ricarica la pagina.</p>'}
   ${staffList.length ? `<table class="grid"><thead><tr><th>Nome e ruolo</th><th>Entrato</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead><tbody>${staffList.map(x => `<tr><td>${esc(x.label || 'Senza nome')}</td><td>${esc(when(x.t))}</td><td class="sr"><button class="del ${arm === 'sd' + x.user_id ? 'arm' : ''}" data-act="staffdel" data-v="${esc(x.user_id)}">${arm === 'sd' + x.user_id ? 'Conferma' : 'Togli'}</button></td></tr>`).join('')}</tbody></table><p class="note">Chi togli esce dalla regia entro una ventina di secondi. Cambiare il PIN non fa uscire chi è già dentro: serve “Togli”.</p>` : (staffPin ? '<p class="note">Nessuno dello staff è ancora entrato.</p>' : '')}`;
 }
+/* ---------- organizzazione dello staff di gara ----------
+   Una riga per ogni posto, una colonna per sessione (gli arbitri e gli spotter spesso cambiano).
+   Numeri secondo il regolamento tecnico IPF 2026: 3 arbitri con le luci (2.8), almeno 2 arbitri al controllo
+   attrezzatura (3.12) e 2-3 alla pesata (5), da 2 a 5 spotter/caricatori in pedana (4.1, 4.2, 6.2), un medico
+   sempre presente (1). Si stampa o si salva in PDF da "Stampa / PDF". */
+const ORG = [
+  ['Gara', [['speaker', 'Speaker', 1, 'Annuncia gli atleti e i tentativi'], ['segr', 'Segreteria tecnica', 1, 'Documenti di gara, presente alla pesata'], ['desk', 'Desk gara · cartellini', 2, 'Raccoglie i cartellini dei tentativi e li passa alla regia'], ['crono', 'Cronometrista', 1, 'Il minuto dell’alzata e il minuto per il tentativo successivo'], ['score', 'Segnapunti · risultati', 1, 'Registra la gara']]],
+  ['Arbitri', [['a1', 'Arbitro laterale sinistro (1)', 1, ''], ['a2', 'Capo arbitro · centrale (2)', 1, ''], ['a3', 'Arbitro laterale destro (3)', 1, ''], ['ar', 'Arbitro di riserva', 1, ''], ['tc', 'Controllore tecnico · ingresso pedana', 1, 'Controlla atleta e abbigliamento prima che salga in pedana'], ['jury', 'Giuria', 3, 'Reclami e decisioni 2–1 con errori evidenti']]],
+  ['Pesata e controlli', [['peso', 'Arbitri alla pesata', 3, 'Da 2 a 3, dello stesso sesso degli atleti'], ['attr', 'Controllo attrezzatura', 2, 'Almeno 2 arbitri'], ['warm', 'Sala riscaldamento', 2, 'Gestione della sala peso e dei gruppi']]],
+  ['Pedana', [['spS', 'Spotter · squat', 5, 'Da 2 a 5 in pedana; il primo è il capo spotter'], ['spB', 'Spotter · panca', 5, 'Da 2 a 5 in pedana; il primo è il capo spotter'], ['spD', 'Spotter · stacco', 5, 'Da 2 a 5 in pedana; il primo è il capo spotter']]],
+  ['Servizi', [['med', 'Medico · soccorso', 1, 'Obbligatorio per tutta la gara'], ['regia', 'Regia streaming', 1, ''], ['foto', 'Foto e video', 1, '']]],
+];
+const orgOf = () => (S.org && typeof S.org === 'object' ? S.org : { c: {}, x: [] });
+const orgSess = () => { const ss = sessions(); return ss.length ? ss : [1]; };
+const orgRoles = () => { const o = orgOf(), G = ORG.map(([g, rs]) => [g, rs.map(r => r.slice())]); (o.x || []).forEach(x => { const g = G.find(z => z[0] === x.g) || G[G.length - 1]; g[1].push([x.k, x.t || 'Altro ruolo', x.n || 1, '', true]); }); return G; };
+const slotName = (k, i, n) => /^sp[SBD]$/.test(k) ? (i === 0 ? 'Capo spotter' : `Spotter ${i + 1}`) : n > 1 ? `${i + 1}` : '';
+function vStaff() {
+  const o = orgOf(), ss = orgSess(), G = orgRoles();
+  const cell = (k, i, n) => `<td><input id="org-${k}-${i}-${n}" data-org="${k}|${i}|${n}" value="${esc((o.c || {})[k + '|' + i + '|' + n] || '')}" placeholder="—" aria-label="Nome"></td>`;
+  const rowsH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n, d, extra]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th class="org-r" rowspan="${n}">${extra ? `<input class="org-rt" id="orgt-${k}" data-orgt="${k}" value="${esc(t)}" aria-label="Nome del ruolo">` : `<b>${esc(t)}</b>`}${d ? `<small>${esc(d)}</small>` : ''}${extra ? `<button class="link" data-act="orgdel" data-v="${k}">Togli ruolo</button>` : ''}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => cell(k, i, x)).join('')}</tr>`).join('')).join('')).join('');
+  const prH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th rowspan="${n}">${esc(t)}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => `<td>${esc((o.c || {})[k + '|' + i + '|' + x] || '')}</td>`).join('')}</tr>`).join('')).join('')).join('');
+  const head = `<thead><tr><th>Ruolo</th><th></th>${ss.map(x => `<th>${esc(sessTitle(x))}</th>`).join('')}</tr></thead>`;
+  return shell(`<div class="org noprint"><div class="at-head"><h2>Organizzazione staff</h2><div class="at-cnt"><span><b>${Object.values(o.c || {}).filter(v => v && v.trim()).length}</b> posti assegnati</span></div></div>
+  <div class="afbar"><button class="primary" data-act="orgprint">Stampa / PDF</button>${ss.length > 1 ? '<button data-act="orgcopy" title="Copia i nomi della Sessione 1 nelle altre sessioni, solo dove sono vuote">Copia la Sessione 1 nelle altre</button>' : ''}<label>Aggiungi un ruolo<select id="org-add" data-orgadd><option value="">Scegli la sezione…</option>${ORG.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label></div>
+  <div class="scroll"><table class="grid org-t"><colgroup><col style="width:300px"><col style="width:120px">${ss.map(() => '<col>').join('')}</colgroup>${head}<tbody>${rowsH}</tbody></table></div>
+  <p class="note">Una colonna per sessione: arbitri e spotter possono cambiare. Numeri dal regolamento IPF: 3 arbitri con le luci, almeno 2 al controllo attrezzatura, 2–3 alla pesata, da 2 a 5 spotter in pedana, un medico per tutta la gara.</p></div>
+  <section class="org-pr"><h1>${esc(S.meet.name)} · Organizzazione staff</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p><table><colgroup><col style="width:30%"><col style="width:13%">${ss.map(() => '<col>').join('')}</colgroup>${head}<tbody>${prH}</tbody></table></section>`);
+}
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
   const sec = (t, inner, cls = '') => inner ? `<h2 class="ap-sec">${t}</h2><div class="ap-list st-box ${cls}">${inner}</div>` : '';
@@ -1305,7 +1336,7 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, staff: vStaff, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   const fp = flipCapture();
@@ -1328,6 +1359,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
+  if (d.org) { const v = t.value.trim(); mutate(() => { const o = orgOf(), c = Object.assign({}, o.c || {}); if (v) c[d.org] = v; else delete c[d.org]; S.org = Object.assign({}, o, { c }); }); return; }
+  if (d.orgt) { const v = t.value.trim() || 'Altro ruolo'; mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: (o.x || []).map(x => x.k === d.orgt ? Object.assign({}, x, { t: v }) : x) }); }); return; }
+  if (d.orgadd !== undefined && t.value) { const g = t.value; mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: [...(o.x || []), { k: 'x' + uid(), g, t: 'Nuovo ruolo', n: 1 }] }); }); return; }
   if (d.pref === 'tips') { try { localStorage.setItem('rm-tips', t.checked ? 'on' : 'off'); } catch (err) {} tipHide(); toast(t.checked ? 'Suggerimenti sui pulsanti attivi' : 'Suggerimenti sui pulsanti disattivati'); return; }
   if (d.w) {
     const [id, L, si] = d.w.split('|'), i = +si, v = num(t.value); let warn = '';
