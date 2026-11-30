@@ -661,7 +661,7 @@ function vGara() {
   // gli altri gruppi della stessa sessione: il desk riceve i cartellini anche per loro
   const sess = flParts(F)[0], others = flights().filter(f => f !== F && flParts(f)[0] === sess);
   const more = others.map(f => { const gl = gLift[f] && evs().includes(gLift[f]) ? gLift[f] : (evs().find(x => queue(x, f).length) || evs()[0]); const nb = blocks().findIndex(([x, y]) => x === gl && y === f), cb = blocks().findIndex(([x, y]) => x === L && y === F); return fltTable(f, gl, false, `<h3>${esc(flLabel(f))} · ${LN[gl]}</h3><span class="note">${nb > cb ? 'Gruppo che viene dopo' : nb >= 0 && nb < cb ? 'Già in pedana prima' : ''}</span><div class="seg sm" role="group" aria-label="Alzata del ${esc(flLabel(f))}">${evs().map(x => `<button data-act="glift" data-v="${esc(f)}|${x}" class="${x === gl ? 'on' : ''}">${LN[x]}</button>`).join('')}</div>`); }).join('');
-  const moreH = more ? `<h2 class="g-more">Altri gruppi della ${esc('Sessione ' + sess)}</h2>${more}` : '';
+  const moreH = more;
   return shell(`<div class="gara2"><div class="gmain"><section class="stage">${top}${body}</section>${tbl}${moreH}</div><aside class="side">${order}${brkPanel()}${declPanel()}</aside></div>`);
 }
 function awModal() {
