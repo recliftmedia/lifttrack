@@ -1032,7 +1032,8 @@ function ifValidRows(s) {
 }
 function vOverlay() {
   const b = brk(), ic = '<div class="ova-ic"><img src="/favicon.png" alt="RecMeet"></div>';
-  if (b.on) { const nb = queue()[0] ? [S.cur.lift] : nextBlock(); return `${backLink()}<div class="ova"><div class="ova-top"><div class="ova-nm">${esc(b.label)}</div><div class="ova-cat">${esc(S.meet.name)}</div></div><div class="ova-bar">${ic}<div class="ova-clk"><b data-brk-clock>${clkL(brkMs())}</b></div><div class="ova-next">A seguire<b>${nb ? esc(LN[nb[0]]) : 'Premiazioni'}</b></div></div></div>`; }
+  // in pausa l'overlay atleta sparisce: il conto alla rovescia è nell'overlay timer
+  if (b.on) return backLink();
   const s = subject(); if (!s) return backLink();
   const L = s.L, a = s.l[L] || [];
   const att = (x, i) => { const cur = i === s.n && x.r == null; const cl = x.r === true ? 'ok' : x.r === false ? 'ko' : cur ? 'cur' : x.auto ? 'prop' : ''; return `<span class="ova-a ${cl}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`; };
@@ -1046,7 +1047,7 @@ function vOverlay() {
     const e = Date.now() - ovIf.t, rows = e < OVIF_ALL ? ifValidRows(s) : null;
     if (rows) ifH = `<div class="ova-if" style="animation-delay:-${e}ms"><div class="ova-if-h">Se valida</div>${rows.map(([t, x, y]) => `<div class="ova-if-r"><span>${esc(t)}</span><b>${esc(x)}<i>→</i>${esc(y)}</b></div>`).join('')}</div>`;
   }
-  return `${backLink()}<div class="ova"><div class="ova-top"><div class="ova-nm">${esc(s.l.name)}</div>${catTxt ? `<div class="ova-cat">${esc(catTxt)}</div>` : ''}</div><div class="ova-bar">${ic}<div class="ova-atts"><small>${LN[L]}</small>${a.slice(0, Math.max(3, a.length)).map(att).join('<i class="ova-sep"></i>')}</div><div class="ova-sbd">${sbd}</div><div class="ova-r">${showOn() ? lightsHTML(S.show.lights) : `<span class="clock" data-clock>${clk(remMs())}</span>`}</div></div></div>${ifH}`;
+  return `${backLink()}<div class="ova"><div class="ova-top"><div class="ova-nm">${esc(s.l.name)}</div>${catTxt ? `<div class="ova-cat">${esc(catTxt)}</div>` : ''}</div><div class="ova-bar">${ic}<div class="ova-atts"><small>${LN[L]}</small>${a.slice(0, Math.max(3, a.length)).map(att).join('<i class="ova-sep"></i>')}</div><div class="ova-sbd">${sbd}</div>${showOn() ? `<div class="ova-r">${lightsHTML(S.show.lights)}</div>` : ''}</div></div>${ifH}`;
 }
 // overlay top 10: classifica provvisoria della categoria dell'atleta in pedana
 // categoria per la classifica live: senza categoria di peso (es. prima della pesata o gare solo con l'assoluta) si usano tutti i pesi della divisione
