@@ -977,15 +977,35 @@ function vImpost() {
   ${isBoss() ? `<section class="card"><h3>Elimina gara</h3><p class="note">Cancella definitivamente la gara, i suoi atleti e i risultati. Non si può annullare.</p><button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina questa gara'}</button></section>` : ''}`);
 }
 const nextLabel = () => { const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock(); return nb ? `${LN[nb[0]]} · ${flLabel(nb[1])}` : ''; };
+// dischi per lato raggruppati, con il pallino del colore: "25(3) · 10 · 2,5" per gli spotter
+function plateGroups(w) {
+  const ps = plan(w); if (!ps.length) return '';
+  const g = []; ps.forEach(p => { const x = g.find(z => z[0] === p); if (x) x[1]++; else g.push([p, 1]); });
+  return g.map(([p, n]) => `<span class="pg"><i style="background:${PCOL[p][0]}"></i>${esc(fmt(p))}${n > 1 ? `<small>(${n})</small>` : ''}</span>`).join('');
+}
+// tabellone (come quello di LiftingCast): atleta e peso in alto a sinistra, mezzo bilanciere a destra,
+// riga del successivo con i dischi, in basso minuto e luci grandi con il cartellino sotto
 function vTab() {
   const b = brk();
-  if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>${esc(b.label)}</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
+  if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>La gara inizierà tra</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
   const s = subject(), q = queue(), L = S.cur.lift;
-  return `${backLink()}<div class="tb">${banner()}<div class="tb-h" style="${showOn() ? 'margin-top:9vh' : ''}"><span>${esc(S.meet.name)}</span><span>${LN[L]} · ${esc(flLabel(S.cur.flight))}${s ? ` · ${PROVE[s.n] || s.n + 1 + 'ª prova'}` : ''}</span></div>
-  ${s ? `<div class="tb-main"><div><div class="tb-nm">${esc(s.l.name)}</div><div class="tb-meta">${esc(s.l.team)}${s.l.team ? ' · ' : ''}${esc(catS(s.l))}${ageOf(s.l) !== '' ? ' · ' + ageOf(s.l) + ' anni' : ''}</div><div class="chips big">${s.l[s.L].map((x, i) => chip(x, i === s.n)).join('')}</div></div><div class="tb-kg"><b>${esc(fmt(s.w))}</b><small>kg</small><span>${LN[s.L]} · ${s.n + 1}° tentativo</span></div></div>
-  <div class="tb-bar">${platesSVG(s.w)}</div>
-  <div class="tb-low">${lightsHTML(showOn() ? S.show.lights : null, 'xl')}<div class="clock xl" data-clock>${clk(remMs())}</div></div>
-  <div class="tb-next"><span>Prossimi</span>${q.filter(x => x.l.id !== s.l.id).slice(0, 3).map(x => `<span><b>${esc(x.l.name)}</b> ${esc(fmt(x.w))} kg</span>`).join('') || '<span>—</span>'}</div>` : `<div class="tb-done">${S.lifters.length ? 'Pausa · in attesa del prossimo flight' : esc(S.meet.name)}</div>`}</div>`;
+  if (!s) return `${backLink()}<div class="tb"><div class="tb-done">${S.lifters.length ? 'In attesa del prossimo gruppo' : esc(S.meet.name)}</div></div>`;
+  const nx = q.find(x => x.l.id !== s.l.id);
+  const lts = showOn() ? S.show.lights : [null, null, null];
+  const light = x => `<div class="tbx-lt"><span class="tbx-c ${x ? (x.v ? 'w' : 'r') : ''}"></span><span class="tbx-card ${x && !x.v && x.c ? esc(x.c) : ''}"></span></div>`;
+  return `${backLink()}<div class="tbx">${banner()}
+  <section class="tbx-top"><div class="tbx-who">
+    <div class="tbx-ctx">${esc(S.meet.name)} · ${esc(flLabel(S.cur.flight))}</div>
+    <div class="tbx-nm" data-fit>${esc(s.l.name)}</div>
+    <div class="tbx-kg"><span>${LN[s.L]} ${s.n + 1}:</span><b>${esc(fmt(s.w))}</b><small>kg</small></div>
+    <div class="tbx-meta">${esc(s.l.team || '')}</div>
+    <div class="tbx-meta">${esc(cat(s.l))}</div>
+  </div><div class="tbx-load">
+    <div class="tbx-lh"><small>${esc(s.l.name)}</small><span>${LN[s.L]}</span><b>${esc(fmt(s.w))} kg</b><em>Bilanciere e fermi 25</em></div>
+    <div class="tbx-bar">${plateSide(s.w) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
+  </div></section>
+  <section class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</section>
+  <section class="tbx-low"><div class="tbx-clk ${S.clock.run ? 'run' : ''}" data-clock>${clk(remMs())}</div><div class="tbx-lts">${lts.map(light).join('')}</div></section></div>`;
 }
 // overlay atleta (stile Sheffield): nome e categoria sopra; sotto icona, i tre tentativi dell'alzata, i migliori di S/P/St
 // e a destra minuto o luci. Il riquadro "Se valida" entra da destra quando cambia l'atleta in pedana, resta 10 s ed esce
