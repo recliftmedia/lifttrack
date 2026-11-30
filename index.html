@@ -85,7 +85,12 @@ kbd{font:600 12px var(--f);opacity:.65;border:1px solid currentColor;border-radi
 .btns .b-good{background:var(--chalk);color:#111;border-color:var(--chalk)}
 .btns .b-bad{background:var(--red);border-color:var(--red);color:#fff}
 .banner{position:absolute;inset:0 0 auto 0;padding:10px 20px;font:800 22px var(--f);text-align:center}
-.banner.g{background:var(--chalk);color:#111}.banner.n{background:var(--red);color:#fff}
+.banner.g{background:var(--chalk);color:#111}.banner.n{background:var(--red);color:#fff}.banner.hold{background:#f2c230;color:#111;animation:holdBlink 1.2s ease-in-out infinite alternate}
+@keyframes holdBlink{from{filter:none}to{filter:brightness(.82)}}
+.tbx-hold{grid-column:2 / span 2;align-self:stretch;display:grid;place-content:center;text-align:center;gap:1vh;background:#f2c230;color:#111;border-radius:18px;padding:3vh 4vw;animation:holdBlink 1.2s ease-in-out infinite alternate}
+.tbx-hold b{font:800 min(5vw,8vh)/1 var(--f);text-transform:uppercase;letter-spacing:-.01em}.tbx-hold span{font:700 min(2vw,3.4vh) var(--f);text-transform:uppercase;letter-spacing:.06em}
+.r-gara .btns .b-hold{border-color:#f2c230;color:#f2c230}.r-gara .btns .b-hold.on{background:#f2c230;color:#111;border-color:#f2c230}
+.r-gara .btns .b-hold:not(:disabled):hover{background:#f2c230;color:#111;box-shadow:0 0 0 4px rgba(242,194,48,.3);transform:translateY(-2px)}
 .banner + .st-top{margin-top:34px}
 .done{padding:20px 0;display:grid;gap:12px;justify-items:start}
 .done h2{font-size:40px}

@@ -465,6 +465,8 @@ const ACT = {
   unpin: () => mutate(() => { delete S.cur.pin; if (S.ret) { S.cur = S.ret; delete S.ret; } }),
   // richiamo fuori ordine: un atleta di un altro gruppo (anche già passato) va in pedana; dopo la decisione si torna dove si era
   callx: v => { const [id, L, F] = v.split('|'); mutate(() => { if (!S.ret) S.ret = { lift: S.cur.lift, flight: S.cur.flight }; S.cur = { lift: L, flight: F, pin: id }; S.clock = { run: false, end: 0, rem: 60000 }; }); scrollTo(0, 0); },
+  // cambio chiamata: blocca i pesi su tabellone, speaker e ordine di chiamata finché il desk non ha finito
+  hold: () => { if (!isOwner()) return; mutate(() => { if (S.hold) delete S.hold; else { S.hold = { t: Date.now() }; if (S.clock.run) S.clock = { run: false, end: 0, rem: remMs() }; } }); },
   retnow: () => mutate(() => { if (S.ret) { S.cur = S.ret; delete S.ret; } }),
   // esito dalla tabella: sul tentativo in pedana equivale a Valida/Nulla, altrove è una correzione
   rep: v => { const [id, L] = v.split('|'); mutate(() => { const l = findL(id); if (!l) return; const a = l[L], k = repIdx(l, L); if (k < 0) return; a[k].r = null; a[k].rep = true; delete a[k].t; const nx = a[k + 1]; if (nx && nx.auto && nx.r == null) { nx.w = null; delete nx.auto; } S.decl = (S.decl || []).filter(d => d.id !== id); }); },
@@ -568,7 +570,7 @@ function loadText(w) { if (w == null) return 'Peso non dichiarato'; if (+w < 25)
 function lightsHTML(L, cls = '', recv) { const ls = L || [null, null, null]; return `<div class="lights ${cls} ${L ? 'on' : ''}">${ls.map((x, i) => `<span class="lt ${x ? (x.v ? 'w' : 'r') : recv && recv[i] ? 'in' : ''}">${x && !x.v && x.c ? `<i class="${esc(x.c)}"></i>` : ''}</span>`).join('')}</div>`; }
 const chip = (x, cur) => `<span class="chip ${x.r === true ? 'g' : x.r === false ? 'n' : cur ? 'cur' : ''} ${x.auto && x.r == null ? 'auto' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}</span>`;
 function subject() { if (showOn()) { const l = findL(S.show.id); if (l) return { l, n: S.show.n, w: S.show.w, L: S.show.L }; } const c = queue()[0]; return c ? Object.assign(c, { L: S.cur.lift }) : null; }
-function banner() { if (!showOn()) return ''; const l = findL(S.show.id); return `<div class="banner ${S.show.good ? 'g' : 'n'}">${S.show.good ? 'Valida' : 'Nulla'} · ${esc(l ? l.name : '')} · ${esc(fmt(S.show.w))} kg</div>`; }
+function banner() { if (S.hold && !showOn()) return '<div class="banner hold">Cambio chiamata in corso · non caricare il bilanciere</div>'; if (!showOn()) return ''; const l = findL(S.show.id); return `<div class="banner ${S.show.good ? 'g' : 'n'}">${S.show.good ? 'Valida' : 'Nulla'} · ${esc(l ? l.name : '')} · ${esc(fmt(S.show.w))} kg</div>`; }
 const backLink = () => '';
 
 /* ---------- schermate ---------- */
@@ -656,7 +658,7 @@ function vGara() {
     <div class="barfig" title="${esc(loadText(c.w))}">${plateSide(c.w) || `<p class="load">${esc(loadText(c.w))}</p>`}</div>
     <div class="st-clk">${clockCtl()}<button class="clk-reset" data-act="creset" title="Riporta il timer a 1:00 e lo ferma">↺ 1:00</button></div>
     <div class="ctl"><div class="lightrow" title="Luci dei giudici. Il bordo giallo vuol dire che quel giudice ha già votato; i colori si accendono quando hanno votato tutti e tre.">${lightsHTML(showOn() ? S.show.lights : null, '', recv)}</div>
-    <div class="btns"><button class="b-good" data-act="good" title="Alzata valida: accende la luce bianca su tabellone e overlay e propone il tentativo successivo a +2,5 kg. Tasto G">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad" title="Alzata nulla: accende la luce rossa e propone lo stesso peso per il tentativo successivo. Tasto N">Nulla<kbd>N</kbd></button><button class="b-clock ${S.clock.run ? 'run' : ''}" data-act="clock" title="${S.clock.run ? 'Ferma il minuto: lo riprendi da dove si è fermato. Barra spaziatrice' : 'Fa partire il minuto che l’atleta ha per iniziare l’alzata, dopo la chiamata in pedana. Barra spaziatrice'}">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button class="b-undo" data-act="undo" ${hist.length ? '' : 'disabled'} title="Torna indietro di un passo: annulla l’ultima cosa fatta in regia, per esempio un esito segnato per sbaglio. Si può premere più volte">Annulla</button></div></div></div>`;
+    <div class="btns"><button class="b-good" data-act="good" title="Alzata valida: accende la luce bianca su tabellone e overlay e propone il tentativo successivo a +2,5 kg. Tasto G">Valida<kbd>G</kbd></button><button class="b-bad" data-act="bad" title="Alzata nulla: accende la luce rossa e propone lo stesso peso per il tentativo successivo. Tasto N">Nulla<kbd>N</kbd></button><button class="b-clock ${S.clock.run ? 'run' : ''}" data-act="clock" title="${S.clock.run ? 'Ferma il minuto: lo riprendi da dove si è fermato. Barra spaziatrice' : 'Fa partire il minuto che l’atleta ha per iniziare l’alzata, dopo la chiamata in pedana. Barra spaziatrice'}">${S.clock.run ? 'Ferma' : 'Avvia'}<kbd>Spazio</kbd></button><button class="b-undo" data-act="undo" ${hist.length ? '' : 'disabled'} title="Torna indietro di un passo: annulla l’ultima cosa fatta in regia, per esempio un esito segnato per sbaglio. Si può premere più volte">Annulla</button><button class="b-hold ${S.hold ? 'on' : ''}" data-act="hold" title="${S.hold ? 'Fine del cambio: tabellone, speaker e ordine di chiamata tornano a mostrare i pesi. Tasto C' : 'Un atleta sta cambiando peso: tabellone, speaker e ordine di chiamata mostrano “Cambio chiamata, non caricare” e il minuto si ferma. Ripremi quando hai inserito il nuovo peso. Tasto C'}">${S.hold ? 'Fine cambio' : 'Cambio chiamata'}<kbd>C</kbd></button></div></div></div>`;
   } else {
     const nb = nextBlock();
     body = `<div class="done"><h2>${LN[L]} · ${esc(flLabel(F))} completato</h2>${nb ? `<button data-act="go" data-v="${nb[0]}|${esc(nb[1])}">Vai a ${LN[nb[0]]} · ${esc(flLabel(nb[1]))}</button>` : `<p>Gara conclusa. Le classifiche sono definitive.</p><a href="${href('classifiche')}"><button>Vedi classifiche</button></a>`}<button class="ghost" data-act="undo" ${hist.length ? '' : 'disabled'}>Annulla ultima azione</button></div>`;
@@ -1027,8 +1029,8 @@ function vTab() {
     ${s.l.team ? `<div class="tbx-team">${esc(s.l.team)}</div>` : ''}
     <div class="tbx-meta"><b>${LN[s.L]} ${s.n + 1}</b> · ${esc(cat(s.l))}</div>
     <div class="tbx-next">${nx ? `<span class="tbx-nk">Successivo</span><b>${esc(nx.l.name)}</b><span class="tbx-nw">${nx.w == null ? '—' : esc(fmt(nx.w)) + ' kg'}</span><span class="tbx-pg">${nx.w != null ? plateGroups(nx.w) : ''}</span>` : '<span class="tbx-nk">Ultimo atleta del gruppo</span>'}</div>
-  </div><div class="tbx-bar">${plateSide(s.w, 2.8) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
-  <div class="tbx-w"><b>${esc(fmt(s.w))}<small>kg</small></b></div></section>
+  </div>${S.hold ? '<div class="tbx-hold"><b>Cambio chiamata</b><span>Non caricare il bilanciere</span></div>' : `<div class="tbx-bar">${plateSide(s.w, 2.8) || `<p class="tbx-none">${esc(loadText(s.w))}</p>`}</div>
+  <div class="tbx-w"><b>${esc(fmt(s.w))}<small>kg</small></b></div>`}</section>
   <section class="tbx-low"><div class="tbx-clk ${S.clock.run ? 'run' : ''}" data-clock>${clk(remMs())}</div><div class="tbx-lts">${lts.map(light).join('')}</div></section></div>`;
 }
 // overlay atleta (stile Sheffield): nome e categoria sopra; sotto icona, i tre tentativi dell'alzata, i migliori di S/P/St
@@ -1231,7 +1233,7 @@ function vSpeaker() {
     body = `<section class="spk-say"><p class="spk-l now">${msg}</p>${c ? `<p class="spk-l">Si prepari ${who(c)}</p>` : ''}${q[1] ? `<p class="spk-l dim">A seguire ${who(q[1])}</p>` : ''}</section>`;
   } else {
     body = `<section class="spk-say">${fresh ? `<p class="spk-l ann">Il gruppo precedente è terminato: dopo ${brkMin} minuti di intervallo la gara riprende con ${ART[L]}.</p>` : ''}
-      <div class="spk-cur"><p class="spk-l now" data-fit>Bilanciere caricato a <b class="spk-kg">${c.w == null ? '—' : esc(fmt(c.w)) + ' kg'}</b> per ${who(c)}</p>${rk(c) || c.rep ? `<div class="spk-dl">${c.rep ? '<span class="spk-data"><i class="rep">Ripete la prova</i></span>' : ''}${rk(c)}</div>` : ''}</div>
+      ${S.hold ? '<p class="spk-l now">Attendere: cambio chiamata in corso</p>' : ''}<div class="spk-cur" ${S.hold ? 'hidden' : ''}><p class="spk-l now" data-fit>Bilanciere caricato a <b class="spk-kg">${c.w == null ? '—' : esc(fmt(c.w)) + ' kg'}</b> per ${who(c)}</p>${rk(c) || c.rep ? `<div class="spk-dl">${c.rep ? '<span class="spk-data"><i class="rep">Ripete la prova</i></span>' : ''}${rk(c)}</div>` : ''}</div>
       ${q[1] ? `<p class="spk-l">Si prepari ${who(q[1])}${rk(q[1])}</p>` : '<p class="spk-l dim">Ultimo atleta del gruppo</p>'}
       ${q[2] ? `<p class="spk-l dim">A seguire ${who(q[2])}</p>` : ''}</section>`;
   }
@@ -1422,7 +1424,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !REGIA.includes(R.v) && isOwner()) { nav(href('gara')); return; }
   if (R.v !== 'gara' || !isOwner() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'g') ACT.good(); else if (k === 'n') ACT.bad(); else if (k === 'z') ACT.undo(); else if (k === ' ') { e.preventDefault(); ACT.clock(); }
+  if (k === 'g') ACT.good(); else if (k === 'n') ACT.bad(); else if (k === 'c') ACT.hold(); else if (k === 'z') ACT.undo(); else if (k === ' ') { e.preventDefault(); ACT.clock(); }
 });
 addEventListener('popstate', onRoute);
 document.addEventListener('focusout', e => { if (e.target.id === 'clk-in') setTimeout(() => { if (clkEdit) { clkEdit = false; render(); } }, 0); });
