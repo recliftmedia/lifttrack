@@ -1502,9 +1502,12 @@ document.addEventListener('toggle', e => { const t = e.target; if (t.tagName ===
 // orari: si scrivono solo le cifre (0930) e i due punti compaiono da soli (09:30); con 4 cifre si passa a "Fine"
 document.addEventListener('input', e => {
   const t = e.target; if (!t.classList || !t.classList.contains('tmi')) return;
-  const dg = t.value.replace(/\D/g, '').slice(0, 4), v = dg.length > 2 ? dg.slice(0, 2) + ':' + dg.slice(2) : dg;
+  // si possono scrivere anche i due punti (o il punto): 9:30, 9.30; senza, le cifre si dividono da sole (0930 → 09:30)
+  const raw = t.value.replace(/\./g, ':').replace(/[^\d:]/g, ''); let v, done;
+  if (raw.includes(':')) { const k = raw.indexOf(':'), h = raw.slice(0, k).replace(/\D/g, '').slice(0, 2), m = raw.slice(k + 1).replace(/\D/g, '').slice(0, 2); v = h + ':' + m; done = h.length > 0 && m.length === 2; }
+  else { const dg = raw.slice(0, 4); v = dg.length > 2 ? dg.slice(0, 2) + ':' + dg.slice(2) : dg; done = dg.length === 4; }
   if (v !== t.value) { t.value = v; try { t.setSelectionRange(v.length, v.length); } catch (x) {} }
-  if (dg.length === 4 && e.inputType && e.inputType.startsWith('insert')) {
+  if (done && e.inputType && e.inputType.startsWith('insert')) {
     const d = t.dataset.tt || t.dataset.orgh, nx = d && d.endsWith('|a') ? document.querySelector(`[data-${t.dataset.tt ? 'tt' : 'orgh'}="${d.slice(0, -1)}b"]`) : null;
     if (nx) { nx.focus(); nx.select(); }
   }
