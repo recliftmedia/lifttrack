@@ -61,7 +61,7 @@ const flParts = k => { const m = String(k || '').match(/^(\d+)-(\d+)$/); return 
 const flKey = (sx, f) => `${Math.max(1, Math.round(+sx || 1))}-${Math.max(1, Math.round(+f || 1))}`;
 // vecchio formato ("A", "4C", "2"): numero = sessione, lettera = flight (A = 1)
 const migFl = v => { const t = String(v ?? '').trim().toUpperCase(); if (/^\d+-\d+$/.test(t)) return t; const m = t.match(/^(\d*)\s*([A-Z]?)$/); if (!m) return '1-1'; return m[2] ? flKey(m[1] || 1, m[2].charCodeAt(0) - 64) : flKey(1, m[1] || 1); };
-const flLabel = k => { const [a, b] = flParts(k); return `Sessione ${a} · Flight ${b}`; };
+const flLabel = k => { const [a, b] = flParts(k); return `Sessione ${a} · Gruppo ${b}`; };
 const flShort = k => { const [a, b] = flParts(k); return `S${a} · F${b}`; };
 const flCmp = (a, b) => { const [s1, f1] = flParts(a), [s2, f2] = flParts(b); return s1 - s2 || f1 - f2; };
 const flights = () => [...new Set(S.lifters.map(l => l.flight || '1-1'))].sort(flCmp);
@@ -1094,46 +1094,56 @@ function flipPlay(prev) {
 // verso la fine del gruppo (ultimo giro, ultimi 5 o pausa) compare anche il gruppo successivo
 const CH_SOON = 5;
 
-function chList(q, L, live) {
+function chList(q, L, live, compact) {
   if (!q.length) return '<p class="ch-empty">Nessun tentativo in attesa</p>';
   let lastN = -1;
   // liste lunghe (gruppi da 10 in su): righe compatte, così tutto il gruppo sta in uno schermo
-  return `<ol class="ch-list ${q.length > 9 ? 'many' : ''}">${q.map((x, i) => {
+  return `<ol class="ch-list ${compact ? 'many' : ''}">${q.map((x, i) => {
     const sep = x.n !== lastN ? `<li class="ch-sep">${PROVE[x.n] || x.n + 1 + 'ª prova'}${x.n === 0 && !live ? ' · ingressi' : ''}</li>` : ''; lastN = x.n;
     const st = live ? (i === 0 ? 'now' : i === 1 ? 'deck' : '') : '';
     const tag = { now: 'In pedana', deck: 'Successivo' }[st] || '';
-    return sep + `<li class="ch-row ${st}"><span class="ch-pos">${i + 1}</span><span class="ch-nm">${tag ? `<em class="ch-tag">${tag}</em>` : ''}<b>${esc(x.l.name || 'Senza nome')}</b><small>${esc([x.l.team, 'Cart. ' + (x.l.lot ?? '—')].filter(Boolean).join(' · '))}</small></span><span class="ch-att">${LN[L]} ${x.n + 1}${x.rep ? ' · ripete' : ''}<small>${esc(rackTxt(x.l, L))}</small></span><span class="ch-w ${x.auto ? 'prop' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}<small>${x.w == null ? '' : 'kg'}</small></span></li>`;
+    return sep + `<li class="ch-row ${st}"><span class="ch-pos">${i + 1}</span><span class="ch-nm">${tag ? `<em class="ch-tag">${tag}</em>` : ''}<b>${esc(x.l.name || 'Senza nome')}</b><small>${esc(x.l.team || '')}</small></span><span class="ch-lot"><small>Cart.</small>${esc(x.l.lot ?? '—')}</span><span class="ch-att">${LN[L]} ${x.n + 1}${x.rep ? ' · ripete' : ''}<small>${esc(rackTxt(x.l, L))}</small></span><span class="ch-w ${x.auto ? 'prop' : ''}">${x.w == null ? '—' : esc(fmt(x.w))}<small>${x.w == null ? '' : 'kg'}</small></span></li>`;
   }).join('')}</ol>${q.some(x => x.auto) ? '<p class="ch-note">In corsivo: peso proposto, ancora da confermare con il cartellino.</p>' : ''}`;
 }
 function vChiamata() {
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk(), nf = nextFlight();
   const soon = !!nf && (b.on || !q.length || q.length <= CH_SOON || q.every(x => x.n >= 2));
   const nq = soon ? queue(nf[0], nf[1]) : [];
-  const head = `<header class="ch-h"><div><span class="ch-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(F))}</b>${c ? `<span class="ch-round">${PROVE[c.n] || c.n + 1 + 'ª prova'} · ${q.length} in attesa</span>` : ''}</div>${b.on ? `<div class="ch-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="ch-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
-  const cur = `<section class="ch-col"><h2>${q.length ? 'Ordine di ingresso' : `${LN[L]} · ${esc(flLabel(F))} completato`}</h2>${q.length ? chList(q, L, true) : ''}</section>`;
-  const next = nq.length ? `<section class="ch-col ch-nextg"><h2>Gruppo successivo <span>${LN[nf[0]]} · ${esc(flLabel(nf[1]))}</span></h2>${chList(nq, nf[0], false)}<p class="ch-note">Ordine provvisorio: segue le aperture dichiarate e può cambiare con i cambi peso.</p></section>` : '';
+  const head = `<header class="ch-h"><div><span class="ch-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(F))}</b>${c ? `<span class="ch-round">${PROVE[c.n] || c.n + 1 + 'ª prova'} · ${q.length} in attesa</span>` : ''}</div>${b.on ? `<div class="ch-clk brk"><small>La gara inizierà tra</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="ch-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
+  const cur = `<section class="ch-col"><h2>${q.length ? 'Ordine di ingresso' : `${LN[L]} · ${esc(flLabel(F))} completato`}</h2>${q.length ? chList(q, L, true, q.length > (nq.length ? 6 : 9)) : ''}</section>`;
+  const next = nq.length ? `<section class="ch-col ch-nextg"><h2>Gruppo successivo <span>${LN[nf[0]]} · ${esc(flLabel(nf[1]))}</span></h2>${chList(nq, nf[0], false, nq.length > 6)}<p class="ch-note">Ordine provvisorio: segue le aperture dichiarate e può cambiare con i cambi peso.</p></section>` : '';
   return `<div class="ch ${next ? 'two' : ''}">${banner()}${head}<div class="ch-body">${q.length ? cur : ''}${next}${!q.length && !next ? cur : ''}</div></div>`;
 }
-// speaker: da leggere come un gobbo. In alto chi è in pedana con la frase pronta da dire, sotto chi viene dopo
-const ORDP = ['prima', 'seconda', 'terza', 'quarta'];
+// speaker: un gobbo. Solo le frasi da leggere: chi è sul bilanciere, chi si prepara, chi viene dopo;
+// a fine gruppo e in pausa, l'annuncio dell'intervallo
 function vSpeaker() {
-  const L = S.cur.lift, q = queue(), c = q[0], b = brk();
-  const nx = q.slice(1, 4);
-  const pr = x => `${PROVE[x.n] ? PROVE[x.n].replace(' prove', ' prova').replace('Prime', 'Prima').replace('Seconde', 'Seconda').replace('Terze', 'Terza').replace('Quarte', 'Quarta') : x.n + 1 + 'ª prova'}${x.rep ? ' · ripete' : ''}`;
-  const say = x => `Sul bilanciere ${x.l.name}${x.l.team ? ', ' + x.l.team : ''}: ${ORDP[x.n] || x.n + 1 + 'ª'} prova di ${LN[L].toLowerCase()}${x.w != null ? ` con ${fmt(x.w)} chili` : ''}${x.rep ? ', da ripetere' : ''}.`;
-  const clkH = b.on ? `<div class="spk-clk brk"><small>${esc(b.label)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="spk-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'In attesa del bilanciere'}</small><span data-clock>${clk(remMs())}</span></div>` : '';
-  let main;
-  if (b.on) main = `<div class="spk-brk"><span>${esc(b.label)}</span>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
-  else if (!c) main = `<div class="spk-brk"><span>${LN[L]} · ${esc(flLabel(S.cur.flight))} completato</span>${nextLabel() ? `<small>A seguire: ${esc(nextLabel())}</small>` : ''}</div>`;
-  else main = `<section class="spk-now"><div class="spk-k">In pedana</div><div class="spk-nm">${esc(c.l.name)}</div><div class="spk-w"><b>${esc(fmt(c.w))}<small>kg</small></b><span>${LN[L]} · ${pr(c)}</span></div><div class="spk-meta">${esc([ageOf(c.l) !== '' ? ageOf(c.l) + ' anni' : '', c.l.team, catS(c.l), 'Cartellino ' + (c.l.lot ?? '—'), rackTxt(c.l, L)].filter(Boolean).join(' · '))}</div><p class="spk-say">${esc(say(c))}</p></section>`;
-  const nextH = !b.on && c ? `<section class="spk-next">${nx.length ? nx.map((x, i) => `<div class="spk-row"><span class="spk-k">${i ? 'Poi' : 'Successivo'}</span><b>${esc(x.l.name)}</b><small>${esc(x.l.team || '')}</small><em>${x.w == null ? '—' : esc(fmt(x.w)) + ' kg'}</em><small>${pr(x)}</small></div>`).join('') : '<div class="spk-row"><span class="spk-k">Ultimo atleta del flight</span></div>'}</section>` : '';
-  return `<div class="spk">${banner()}<header class="spk-h"><div><span class="spk-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]} · ${esc(flLabel(S.cur.flight))}${c ? ` · ${PROVE[c.n] || ''}` : ''}</b></div>${clkH}</header>${main}${nextH}${showOn() ? `<div class="spk-lights">${lightsHTML(S.show.lights, 'xl')}</div>` : ''}</div>`;
+  const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
+  const who = x => `<b>${esc(x.l.name)}</b>${x.l.team ? `<span class="spk-team">${esc(x.l.team)}</span>` : ''}`;
+  const brkMin = Math.max(1, Math.round((b.on && b.dur ? b.dur : b.rem || 600000) / 60000));
+  // dopo la pausa si riparte con: il blocco in corso (se non è finito) o il successivo; se non c'è più niente, le premiazioni
+  const nb = c ? [L, F] : nextBlock();
+  const ART = { S: 'lo squat', B: 'la panca', D: 'lo stacco' };
+  const resume = nb ? ART[nb[0]] : null;
+  // gruppo appena cominciato dopo la fine del precedente: si annuncia l'intervallo
+  const fresh = c && !S.lifters.some(l => (l.flight || '1-1') === F && !l.absent && (l[L] || []).some(a => a.r != null)) && blocks().findIndex(([x, y]) => x === L && y === F) > 0;
+  const head = `<header class="spk-h"><div><span class="spk-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]}</b></div>${b.on ? `<div class="spk-clk brk"><small>La gara inizierà tra</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="spk-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
+  let body;
+  if (b.on || !c) {
+    const msg = resume ? `Il gruppo è terminato. Ci saranno ${brkMin} minuti di intervallo, poi la gara riprenderà con ${resume}.` : 'La gara è terminata. A breve le premiazioni.';
+    body = `<section class="spk-say"><p class="spk-l now">${msg}</p>${c ? `<p class="spk-l">Si prepari ${who(c)}</p>` : ''}${q[1] ? `<p class="spk-l dim">A seguire ${who(q[1])}</p>` : ''}</section>`;
+  } else {
+    body = `<section class="spk-say">${fresh ? `<p class="spk-l ann">Il gruppo precedente è terminato: dopo ${brkMin} minuti di intervallo la gara riprende con ${ART[L]}.</p>` : ''}
+      <p class="spk-l now">Bilanciere caricato a <b class="spk-kg">${c.w == null ? '—' : esc(fmt(c.w)) + ' kg'}</b> per ${who(c)}${c.rep ? ' <span class="spk-team">ripete la prova</span>' : ''}</p>
+      ${q[1] ? `<p class="spk-l">Si prepari ${who(q[1])}</p>` : '<p class="spk-l dim">Ultimo atleta del gruppo</p>'}
+      ${q[2] ? `<p class="spk-l dim">A seguire ${who(q[2])}</p>` : ''}</section>`;
+  }
+  return `<div class="spk">${banner()}${head}${body}${showOn() ? `<div class="spk-lights">${lightsHTML(S.show.lights, 'xl')}</div>` : ''}</div>`;
 }
 function vOvTimer() {
   const b = brk(); if (!b.on) return '';
   const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock();
   const pct = b.dur ? Math.max(0, Math.min(100, brkMs() / b.dur * 100)) : 100;
-  return `<div class="ovt"><b data-brk-clock>${clkL(brkMs())}</b><i class="ovt-bar"><i data-brk-bar style="width:${pct.toFixed(1)}%"></i></i><span>${nb ? `A seguire: ${esc(LN[nb[0]])}${flights().length > 1 ? ' · Flight ' + esc(nb[1]) : ''}` : esc(b.label)}</span></div>`;
+  return `<div class="ovt"><b data-brk-clock>${clkL(brkMs())}</b><i class="ovt-bar"><i data-brk-bar style="width:${pct.toFixed(1)}%"></i></i><span>A seguire: ${nb ? esc(LN[nb[0]]) : 'Premiazioni'}</span></div>`;
 }
 function vJudge(seat) {
   const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
