@@ -430,6 +430,8 @@ function decide(good, lights) {
     S.show = { k: key(l, L, c.n), id: l.id, L, n: c.n, w: c.w, good, lights: lights || [0, 1, 2].map(() => ({ v: good ? 1 : 0, c: null })), t: Date.now() };
     S.clock = { run: false, end: 0, rem: 60000 };
     delete S.cur.pin;
+    // dopo un richiamo fuori ordine si torna al gruppo di prima
+    if (S.ret) { S.cur = S.ret; delete S.ret; }
     autoNext();
   });
 }
@@ -443,13 +445,13 @@ function autoNext() {
 }
 const slugify = s => (s || 'gara').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'gara';
 const ACT = {
-  lift: v => mutate(() => { S.cur.lift = v; delete S.cur.pin; }),
+  lift: v => mutate(() => { S.cur.lift = v; delete S.cur.pin; delete S.ret; }),
   good: () => decide(true), bad: () => decide(false),
   clock: () => { if (!isOwner()) return; S.clock = S.clock.run ? { run: false, end: 0, rem: remMs() } : { run: true, end: Date.now() + (remMs() || 60000), rem: 0 }; save(); },
   creset: () => { if (!isOwner()) return; S.clock = { run: false, end: 0, rem: 60000 }; save(); },
   undo: () => { const p = hist.pop(); if (p && isOwner()) { S = JSON.parse(p); save(); } },
   st: v => { const [id, L, i] = v.split('|'); mutate(() => { const a = findL(id)[L][+i]; a.r = a.r == null ? true : a.r === true ? false : null; if (a.r != null) delete a.auto; }); },
-  go: v => { const [L, F] = v.split('|'); mutate(() => { S.cur = { lift: L, flight: F }; }); },
+  go: v => { const [L, F] = v.split('|'); mutate(() => { S.cur = { lift: L, flight: F }; delete S.ret; }); },
   awedit: v => { awEdit = v; render(); },
   afreset: () => { af = { q: '', st: 'all', fl: '', sx: '', dv: '', tm: '' }; render(); },
   lcimp: () => {
@@ -460,7 +462,10 @@ const ACT = {
   },
   awclose: () => { awEdit = null; render(); },
   pin: v => mutate(() => { S.cur.pin = v; S.clock = { run: false, end: 0, rem: 60000 }; }),
-  unpin: () => mutate(() => { delete S.cur.pin; }),
+  unpin: () => mutate(() => { delete S.cur.pin; if (S.ret) { S.cur = S.ret; delete S.ret; } }),
+  // richiamo fuori ordine: un atleta di un altro gruppo (anche già passato) va in pedana; dopo la decisione si torna dove si era
+  callx: v => { const [id, L, F] = v.split('|'); mutate(() => { if (!S.ret) S.ret = { lift: S.cur.lift, flight: S.cur.flight }; S.cur = { lift: L, flight: F, pin: id }; S.clock = { run: false, end: 0, rem: 60000 }; }); scrollTo(0, 0); },
+  retnow: () => mutate(() => { if (S.ret) { S.cur = S.ret; delete S.ret; } }),
   // esito dalla tabella: sul tentativo in pedana equivale a Valida/Nulla, altrove è una correzione
   rep: v => { const [id, L] = v.split('|'); mutate(() => { const l = findL(id); if (!l) return; const a = l[L], k = repIdx(l, L); if (k < 0) return; a[k].r = null; a[k].rep = true; delete a[k].t; const nx = a[k + 1]; if (nx && nx.auto && nx.r == null) { nx.w = null; delete nx.auto; } S.decl = (S.decl || []).filter(d => d.id !== id); }); },
   unrep: v => { const [id, L, i] = v.split('|'); mutate(() => { const x = findL(id)[L][+i]; if (x) delete x.rep; }); },
@@ -635,14 +640,14 @@ function fltTable(F, L, live, head) {
   const rows = S.lifters.filter(l => (l.flight || '1-1') === F && !l.absent).sort((a, b) => (qi.has(b.id) ? qi.get(b.id) : 1e6 + (b.lot ?? 999)) - (qi.has(a.id) ? qi.get(a.id) : 1e6 + (a.lot ?? 999)));
   const NA = attN(rows, L), AM = absMap();
   const attCell = (l, x, i) => { if (!x) return '<td></td>'; const prev = i ? l[L][i - 1] : null; const warn = i < 3 && prev && prev.r === true && x.w != null && prev.w != null && +x.w < +prev.w + 2.5; return `<td><span class="att ${x.r === true ? 'g' : x.r === false ? 'n' : ''} ${x.auto && x.r == null ? 'a' : ''} ${warn ? 'warn' : ''} ${x.rep ? 'rep' : ''} ${x.ch && x.ch > chgMax(L, i) ? 'warn' : ''}" title="${warn ? 'Dopo un’alzata valida il peso deve crescere di almeno 2,5 kg' : x.rep ? 'Da ripetere a fine giro' : chgMax(L, i) && x.ch ? `Cambi usati: ${x.ch} di ${chgMax(L, i)}` : ''}" data-rep="${x.rep ? 1 : ''}"><input id="a-${l.id}-${L}-${i}" data-w="${l.id}|${L}|${i}" value="${esc(x.w ?? '')}" inputmode="decimal" aria-label="${esc(l.name)} ${LN[L]} ${i + 1}"><button class="ok ${x.r === true ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|1" aria-label="Valida" title="Segna ${LN[L]} ${i + 1} come valida">✓</button><button class="ko ${x.r === false ? 'on' : ''}" data-act="res" data-v="${l.id}|${L}|${i}|0" aria-label="Nulla" title="Segna ${LN[L]} ${i + 1} come nulla">✕</button></span></td>`; };
-  const pedCell = l => { const cur = c && c.l.id === l.id, k = repIdx(l, L); const rb = !cur && k >= 0 ? `<button class="callb repb" data-act="rep" data-v="${l.id}|${L}" title="Rifai ${LN[L]} ${k + 1} di ${esc(l.name)} a fine giro, allo stesso peso: per un errore di carico, degli assistenti o dell’attrezzatura (regolamento IPF 6.3). L’esito di prima viene tolto.">↻</button>` : ''; return (cur ? '<span class="callb on">In pedana</span>' : live && qi.has(l.id) ? `<button class="callb" data-act="pin" data-v="${l.id}" title="Porta ${esc(l.name)} in pedana adesso, prima dell’ordine di chiamata" aria-label="Chiama ${esc(l.name)} in pedana">Chiama</button>` : '') + rb; };
+  const pedCell = l => { const cur = c && c.l.id === l.id, k = repIdx(l, L); const rb = !cur && k >= 0 ? `<button class="callb repb" data-act="rep" data-v="${l.id}|${L}" title="Rifai ${LN[L]} ${k + 1} di ${esc(l.name)} a fine giro, allo stesso peso: per un errore di carico, degli assistenti o dell’attrezzatura (regolamento IPF 6.3). L’esito di prima viene tolto.">↻</button>` : ''; return (cur ? '<span class="callb on">In pedana</span>' : !live && qi.has(l.id) ? `<button class="callb" data-act="callx" data-v="${l.id}|${L}|${esc(F)}" title="Richiama ${esc(l.name)} in pedana fuori ordine: dopo la decisione si torna al gruppo di prima" aria-label="Richiama ${esc(l.name)} in pedana">Chiama</button>` : live && qi.has(l.id) ? `<button class="callb" data-act="pin" data-v="${l.id}" title="Porta ${esc(l.name)} in pedana adesso, prima dell’ordine di chiamata" aria-label="Chiama ${esc(l.name)} in pedana">Chiama</button>` : '') + rb; };
   return `<section class="ap-card flt"><div class="ap-card-h">${head || `<h3>${esc(flLabel(F))} · ${LN[L]}</h3>`}</div><div class="scroll"><table class="ft grid" style="min-width:${46 + 108 + 140 + 96 + 56 + NA * 92 + evs().length * 66 + 62 + 80 + 72}px"><colgroup><col style="width:46px"><col style="width:108px"><col><col style="width:96px"><col style="width:56px">${Array.from({ length: NA }, () => '<col style="width:92px">').join('')}${evs().map(() => '<col style="width:66px">').join('')}<col style="width:62px"><col style="width:80px"><col style="width:72px"></colgroup><thead><tr><th class="n" title="Numero di cartellino">Cart.</th><th class="pcol">Pedana</th><th>Atleta</th><th title="Categoria di peso e divisione">Categoria</th><th class="n" title="Peso corporeo">BW</th>${Array.from({ length: NA }, (_, i) => `<th>${LN[L]} ${i + 1}</th>`).join('')}${evs().map(x => `<th class="n" title="Miglior ${LN[x].toLowerCase()} valido">Best ${LN[x].slice(0, 2).toUpperCase()}</th>`).join('')}<th class="n">Totale</th><th class="n">IPF Points</th><th class="n" title="Posizione nella classifica assoluta della sua divisione (Open, Junior, Master…), per IPF Points">Assoluto</th></tr></thead><tbody>${rows.map(l => `<tr data-id="${l.id}" class="${c && c.l.id === l.id ? 'cur' : ''} ${qi.has(l.id) ? '' : 'fin'}"><td class="n">${esc(l.lot ?? '—')}</td><td class="pcol">${pedCell(l)}</td><td class="nmc">${esc(l.name || 'Senza nome')}</td><td title="${esc(cat(l))}">${esc(catS(l))}</td><td class="n">${esc(fmt(l.bw))}</td>${Array.from({ length: NA }, (_, i) => attCell(l, l[L][i], i)).join('')}${evs().map(x => `<td class="n">${best(l, x) ? esc(fmt(best(l, x))) : '—'}</td>`).join('')}<td class="n"><b>${total(l) ? esc(fmt(total(l))) : '—'}</b></td><td class="n">${gl(l) ? gl(l).toFixed(2) : '—'}</td><td class="n">${AM.has(l.id) ? AM.get(l.id) + '°' : '—'}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 let gLift = {};
 function vGara() {
   if (!S.lifters.length) return shell(emptyMeet());
   const L = S.cur.lift, F = S.cur.flight, q = queue(), c = q[0], b = brk();
-  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}" title="Passa allo ${LN[x].toLowerCase()}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">${esc(flLabel(f))}</option>`).join('')}</select>${b.on ? `<span class="pill live">${esc(b.label)} · <span data-brk-clock>${clkL(brkMs())}</span></span>` : ''}${S.cur.pin && c && c.l.id === S.cur.pin ? '<span class="pill man">In pedana scelto a mano <button data-act="unpin">Ripristina ordine</button></span>' : ''}<span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
+  const top = `${banner()}<div class="st-top"><div class="seg" role="group" aria-label="Alzata">${evs().map(x => `<button data-act="lift" data-v="${x}" class="${x === L ? 'on' : ''}" title="Passa allo ${LN[x].toLowerCase()}">${LN[x]}</button>`).join('')}</div><select id="sel-flight" aria-label="Flight">${[...new Set([...flights(), F])].map(f => `<option ${f === F ? 'selected' : ''} value="${esc(f)}">${esc(flLabel(f))}</option>`).join('')}</select>${b.on ? `<span class="pill live">${esc(b.label)} · <span data-brk-clock>${clkL(brkMs())}</span></span>` : ''}${S.ret ? `<span class="pill man">Richiamo fuori ordine · poi si torna a ${LN[S.ret.lift]} · ${esc(flLabel(S.ret.flight))} <button data-act="retnow">Torna ora</button></span>` : S.cur.pin && c && c.l.id === S.cur.pin ? '<span class="pill man">In pedana scelto a mano <button data-act="unpin">Ripristina ordine</button></span>' : ''}<span class="round">${c ? `${c.n + 1}° giro · ${q.length} in attesa` : ''}</span></div>`;
   let body;
   if (c) {
     const a = c.l[L], k = key(c.l, L, c.n), recv = [1, 2, 3].map(i => !!(V[i] && V[i].k === k));
@@ -1346,7 +1351,7 @@ document.addEventListener('change', e => {
   else if (d.f) { const [id, f] = d.f.split('|'); mutate(() => { const l = findL(id); if (l) l[f] = t.type === 'checkbox' ? t.checked : f === 'bw' || f === 'lot' ? num(t.value) : f === 'flight' ? (t.value.trim().toUpperCase() || 'A') : t.value; }); }
   else if (d.o) { const [id, L] = d.o.split('|'); mutate(() => { const l = findL(id); if (l && l[L][0].r == null) l[L][0].w = num(t.value); }); }
   else if (d.m) { mutate(() => { S.meet[d.m] = t.value; if (d.m === 'events') S.cur.lift = evs()[0]; }); }
-  else if (t.id === 'sel-flight') mutate(() => { S.cur.flight = t.value; delete S.cur.pin; });
+  else if (t.id === 'sel-flight') mutate(() => { S.cur.flight = t.value; delete S.cur.pin; delete S.ret; });
   else if (d.af && d.af !== 'q') { af[d.af] = t.value; render(); }
   else if (d.rf !== undefined && t.id === 'rf') { rf = t.value; render(); }
   else if (t.id === 'lc-rep') lcRep = t.checked;
