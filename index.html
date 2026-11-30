@@ -1002,11 +1002,16 @@ header.top{position:sticky;top:0;z-index:45}
 .org-rt{width:100%;font-weight:600}
 .org-s{width:110px;color:var(--mute);font-size:12.5px;white-space:nowrap}
 .org-t td input{width:100%;min-width:150px;border:0;background:transparent;padding:6px 4px}.org-t td input:focus{background:light-dark(#f6f6f2,#1e2124);outline:2px solid #0a84ff}
+.org-t th.org-r,.org-t th.org-r *{white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip}.org-t th.org-r{overflow:hidden;vertical-align:top;padding-top:10px}
+.org-t td{overflow:visible}.org-hr td{background:light-dark(#fafaf7,#1a1c1e)}.org-hr .org-s{font-weight:600}
+.org-tm{white-space:nowrap;padding:4px 6px!important}.org-tmw{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.org-tm select{font-size:12.5px!important;min-height:28px!important;height:28px;padding:0 24px 0 8px!important;width:auto!important;max-width:240px;margin:0}.org-tm span{display:flex;align-items:center;gap:4px}.org-tm input[type=time]{min-width:0!important;width:auto!important;font-size:12.5px;padding:3px 2px!important}.org-tm i{font-style:normal;color:var(--mute)}
+.org-cp{font-size:12px;margin-left:6px}
+.tt-t{min-width:560px}.tt-t td input{width:100%;border:0;background:transparent;padding:6px 4px}.tt-t td input:focus{background:light-dark(#f6f6f2,#1e2124);outline:2px solid #0a84ff}
 .org-pr{display:none}
 @media print{
   .org-pr{display:block;font-family:var(--f);color:#000}.org-pr h1{font-size:18pt;margin:0 0 2pt}.org-pr p{margin:0 0 10pt;color:#444;font-size:10pt}
   .org-pr table{width:100%;border-collapse:collapse;font-size:9.5pt}.org-pr th,.org-pr td{border:1px solid #999;padding:4pt 6pt;text-align:left;vertical-align:top}
-  .org-pr thead th{background:#eee}.org-pr .org-g th{background:#d7262b;color:#fff;text-transform:uppercase;letter-spacing:.06em;font-size:8.5pt}.org-pr tr{break-inside:avoid}
+  .org-pr thead th{background:#eee}.org-pr .org-ptm{display:block;color:#555;font-size:8pt}.org-pr h2{font-size:12pt;margin:12pt 0 4pt}.org-pr .org-g th{background:#d7262b;color:#fff;text-transform:uppercase;letter-spacing:.06em;font-size:8.5pt}.org-pr tr{break-inside:avoid}
 }
 @media print{
   header.top,.noprint,.tip,#toast{display:none!important}

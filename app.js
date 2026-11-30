@@ -140,8 +140,8 @@ const teamMax = () => S.meet.teamMax == null ? 5 : Math.max(0, Math.round(+S.mee
 const teamPts = () => Array.isArray(S.meet.teamPts) && S.meet.teamPts.length ? S.meet.teamPts : DEF_PTS;
 
 /* ---------- percorsi ---------- */
-const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe', 'staff'];
-const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'staff', 'impostazioni'];
+const VIEWS = ['gara', 'atleti', 'classifiche', 'schermi', 'impostazioni', 'tabellone', 'overlay', 'overlay-verde', 'overlay-classifica', 'overlay-timer', 'speaker', 'chiamata', 'risultati', 'giudice', 'controlli', 'stampe', 'staff', 'programma'];
+const REGIA = ['gara', 'atleti', 'controlli', 'classifiche', 'schermi', 'stampe', 'programma', 'staff', 'impostazioni'];
 function parse() {
   const p = location.pathname.split('/').filter(Boolean);
   if (p[0] !== 'g' || !p[1]) return { home: true };
@@ -512,7 +512,10 @@ const ACT = {
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
   orgprint: () => { const t = document.title; document.title = (S.meet.name || 'Gara') + ' - Staff'; window.print(); document.title = t; },
-  orgcopy: () => mutate(() => { const o = orgOf(), c = Object.assign({}, o.c || {}), ss = orgSess(); for (const k in c) { const [r, i, n] = k.split('|'); if (+n !== ss[0] || !c[k]) continue; ss.slice(1).forEach(x => { const kk = `${r}|${i}|${x}`; if (!c[kk]) c[kk] = c[k]; }); } S.org = Object.assign({}, o, { c }); }),
+  orgcol: async (v, b) => { const o = orgOf(), lines = []; orgRoles().forEach(([, rs]) => rs.forEach(([k, , n]) => { for (let i = 0; i < n; i++) lines.push((o.c || {})[`${k}|${i}|${v}`] || ''); })); while (lines.length && !lines[lines.length - 1]) lines.pop(); try { await navigator.clipboard.writeText(lines.join('\n')); toast('Nomi copiati: clicca la prima casella di un’altra sessione e incolla.'); } catch (e) { toast('Non riesco a copiare: il browser non lo permette.'); } },
+  ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
+  ttipf: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = ttIPF(+v); S.org = Object.assign({}, o, { tt }); }),
+  ttdel: v => { const [n, id] = v.split('|'); if (arm !== 'tt' + id) { arm = 'tt' + id; render(); return; } arm = null; mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[n] = (tt[n] || []).filter(e => e.id !== id); S.org = Object.assign({}, o, { tt }); }); },
   orgdel: v => mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: (o.x || []).filter(x => x.k !== v), c: Object.fromEntries(Object.entries(o.c || {}).filter(([k]) => !k.startsWith(v + '|'))) }); }),
   glift: v => { const [f, x] = v.split('|'); gLift[f] = x; render(); },
   showabs: () => { af.st = af.st === 'absent' ? 'all' : 'absent'; render(); },
@@ -581,7 +584,7 @@ function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
-  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
+  const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['controlli', 'Controlli'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['stampe', 'Stampe'], ['programma', 'Programma'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
   return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${privWarn()}${inner}</main>`;
 }
 const privWarn = () => isOwner() && meet && !privOK ? '<div class="warnbar">Per tenere privati data di nascita, tessera, spunte e note serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-privacy-pin.sql</b> in Supabase → SQL Editor, poi ricarica la pagina.</div>' : '';
@@ -1006,17 +1009,44 @@ const orgOf = () => (S.org && typeof S.org === 'object' ? S.org : { c: {}, x: []
 const orgSess = () => { const ss = sessions(); return ss.length ? ss : [1]; };
 const orgRoles = () => { const o = orgOf(), G = ORG.map(([g, rs]) => [g, rs.map(r => r.slice())]); (o.x || []).forEach(x => { const g = G.find(z => z[0] === x.g) || G[G.length - 1]; g[1].push([x.k, x.t || 'Altro ruolo', x.n || 1, '', true]); }); return G; };
 const slotName = (k, i, n) => /^sp[SBD]$/.test(k) ? (i === 0 ? 'Capo spotter' : `Spotter ${i + 1}`) : n > 1 ? `${i + 1}` : '';
+// orari: "HH:MM" ↔ minuti
+const hm = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const mh = x => x == null ? '' : `${String(Math.floor(((x % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((x % 60) + 60) % 60).padStart(2, '0')}`;
+const ttOf = n => ((orgOf().tt || {})[n] || []);
+// orario di un ruolo in una sessione: collegato a una voce del programma (segue le sue modifiche) o scritto a mano
+function roleTime(k, n) {
+  const h = (orgOf().h || {})[k + '|' + n] || {};
+  if (h.ref) { const e = ttOf(n).find(x => x.id === h.ref); if (e) return { a: e.a || '', b: e.b || '', ref: h.ref }; }
+  return { a: h.a || '', b: h.b || '', ref: '' };
+}
+const timeTxt = t => t.a || t.b ? `${t.a || '…'}–${t.b || '…'}` : '';
 function vStaff() {
   const o = orgOf(), ss = orgSess(), G = orgRoles();
   const cell = (k, i, n) => `<td><input id="org-${k}-${i}-${n}" data-org="${k}|${i}|${n}" value="${esc((o.c || {})[k + '|' + i + '|' + n] || '')}" placeholder="—" aria-label="Nome"></td>`;
-  const rowsH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n, d, extra]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th class="org-r" rowspan="${n}">${extra ? `<input class="org-rt" id="orgt-${k}" data-orgt="${k}" value="${esc(t)}" aria-label="Nome del ruolo">` : `<b>${esc(t)}</b>`}${d ? `<small>${esc(d)}</small>` : ''}${extra ? `<button class="link" data-act="orgdel" data-v="${k}">Togli ruolo</button>` : ''}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => cell(k, i, x)).join('')}</tr>`).join('')).join('')).join('');
-  const prH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th rowspan="${n}">${esc(t)}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => `<td>${esc((o.c || {})[k + '|' + i + '|' + x] || '')}</td>`).join('')}</tr>`).join('')).join('')).join('');
-  const head = `<thead><tr><th>Ruolo</th><th></th>${ss.map(x => `<th>${esc(sessTitle(x))}</th>`).join('')}</tr></thead>`;
+  const tcell = (k, n) => { const t = roleTime(k, n), tt = ttOf(n); return `<td class="org-tm"><div class="org-tmw"><select id="orgr-${k}-${n}" data-orgref="${k}|${n}" aria-label="Orario dal programma"><option value="">${tt.length ? 'Dal programma…' : 'Orario'}</option>${tt.map(e => `<option value="${e.id}" ${t.ref === e.id ? 'selected' : ''}>${esc(e.t || 'Attività')}${e.a ? ' · ' + e.a : ''}${e.b ? '–' + e.b : ''}</option>`).join('')}</select><span><input type="time" id="orgh-${k}-${n}-a" data-orgh="${k}|${n}|a" value="${esc(t.a)}" aria-label="Inizio"><i>–</i><input type="time" id="orgh-${k}-${n}-b" data-orgh="${k}|${n}|b" value="${esc(t.b)}" aria-label="Fine"></span></div></td>`; };
+  const rowsH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n, d, extra]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th class="org-r" rowspan="${n + 1}">${extra ? `<input class="org-rt" id="orgt-${k}" data-orgt="${k}" value="${esc(t)}" aria-label="Nome del ruolo">` : `<b>${esc(t)}</b>`}${d ? `<small>${esc(d)}</small>` : ''}${extra ? `<button class="link" data-act="orgdel" data-v="${k}">Togli ruolo</button>` : ''}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => cell(k, i, x)).join('')}</tr>`).join('') + `<tr class="org-hr"><td class="org-s">Orario</td>${ss.map(x => tcell(k, x)).join('')}</tr>`).join('')).join('');
+  const prH = G.map(([g, rs]) => `<tr class="org-g"><th colspan="${ss.length + 2}">${esc(g)}</th></tr>` + rs.map(([k, t, n]) => Array.from({ length: n }, (_, i) => `<tr>${i === 0 ? `<th rowspan="${n}">${esc(t)}</th>` : ''}<td class="org-s">${esc(slotName(k, i, n))}</td>${ss.map(x => `<td>${esc((o.c || {})[k + '|' + i + '|' + x] || '')}${i === 0 && timeTxt(roleTime(k, x)) ? `<small class="org-ptm">${esc(timeTxt(roleTime(k, x)))}</small>` : ''}</td>`).join('')}</tr>`).join('')).join('')).join('');
+  const head = cp => `<thead><tr><th>Ruolo</th><th></th>${ss.map(x => `<th>${esc(sessTitle(x))}${cp ? ` <button class="link org-cp" data-act="orgcol" data-v="${x}" title="Copia tutti i nomi di questa sessione: poi clicca la prima casella di un'altra sessione e incolla (Ctrl/Cmd+V)">Copia nomi</button>` : ''}</th>`).join('')}</tr></thead>`;
   return shell(`<div class="org noprint"><div class="at-head"><h2>Organizzazione staff</h2><div class="at-cnt"><span><b>${Object.values(o.c || {}).filter(v => v && v.trim()).length}</b> posti assegnati</span></div></div>
-  <div class="afbar"><button class="primary" data-act="orgprint">Stampa / PDF</button>${ss.length > 1 ? '<button data-act="orgcopy" title="Copia i nomi della Sessione 1 nelle altre sessioni, solo dove sono vuote">Copia la Sessione 1 nelle altre</button>' : ''}<label>Aggiungi un ruolo<select id="org-add" data-orgadd><option value="">Scegli la sezione…</option>${ORG.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label></div>
-  <div class="scroll"><table class="grid org-t"><colgroup><col style="width:300px"><col style="width:120px">${ss.map(() => '<col>').join('')}</colgroup>${head}<tbody>${rowsH}</tbody></table></div>
-  <p class="note">Una colonna per sessione: arbitri e spotter possono cambiare. Numeri dal regolamento IPF: 3 arbitri con le luci, almeno 2 al controllo attrezzatura, 2–3 alla pesata, da 2 a 5 spotter in pedana, un medico per tutta la gara.</p></div>
-  <section class="org-pr"><h1>${esc(S.meet.name)} · Organizzazione staff</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p><table><colgroup><col style="width:30%"><col style="width:13%">${ss.map(() => '<col>').join('')}</colgroup>${head}<tbody>${prH}</tbody></table></section>`);
+  <div class="afbar"><button class="primary" data-act="orgprint">Stampa / PDF</button><label>Aggiungi un ruolo<select id="org-add" data-orgadd><option value="">Scegli la sezione…</option>${ORG.map(([g]) => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></label></div>
+  <div class="scroll"><table class="grid org-t"><colgroup><col style="width:280px"><col style="width:110px">${ss.map(() => '<col>').join('')}</colgroup>${head(ss.length > 1)}<tbody>${rowsH}</tbody></table></div>
+  <p class="note">Copia e incolla come in un foglio di calcolo: se incolli più nomi (uno per riga) in una casella, riempiono le caselle sotto della stessa sessione. “Copia nomi” copia un’intera sessione. L’orario di ogni ruolo si sceglie dal Programma (e segue le sue modifiche) oppure si scrive a mano.</p></div>
+  <section class="org-pr"><h1>${esc(S.meet.name)} · Organizzazione staff</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p><table><colgroup><col style="width:30%"><col style="width:13%">${ss.map(() => '<col>').join('')}</colgroup>${head(false)}<tbody>${prH}</tbody></table></section>`);
+}
+// programma (timetable) di ogni sessione: attività con inizio e fine; i ruoli dello staff possono collegarsi a queste voci
+function ttIPF(n) {
+  const st = hm(sessInfo(n).start), L = evs().map(x => LN[x]);
+  const r = (t, a, b) => ({ id: 't' + uid(), t, a: mh(a), b: mh(b) });
+  return [r('Pesata', st != null ? st - 120 : null, st != null ? st - 30 : null), r('Controllo attrezzatura', st != null ? st - 120 : null, st != null ? st - 30 : null), r('Riunione arbitri e speaker', st != null ? st - 30 : null, st != null ? st - 15 : null), ...L.map((x, i) => r(x, i === 0 ? st : null, null)), r('Premiazioni', null, null)];
+}
+function vProg() {
+  const ss = orgSess();
+  const card = n => { const tt = ttOf(n), si = sessInfo(n); return `<h2 class="ap-sec">${esc(sessTitle(n))}${si.date ? ` · ${esc(new Date(si.date).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }))}` : ''}</h2><div class="ap-list st-box"><div class="st-in">
+    ${tt.length ? `<table class="grid tt-t"><colgroup><col><col style="width:130px"><col style="width:130px"><col style="width:90px"><col style="width:70px"></colgroup><thead><tr><th>Attività</th><th>Inizio</th><th>Fine</th><th class="n">Durata</th><th></th></tr></thead><tbody>${tt.map((e, i) => { const d = hm(e.b) != null && hm(e.a) != null ? hm(e.b) - hm(e.a) : null; return `<tr><td><input id="tt-${n}-${e.id}-t" data-tt="${n}|${e.id}|t" value="${esc(e.t || '')}" placeholder="Attività"></td><td><input type="time" id="tt-${n}-${e.id}-a" data-tt="${n}|${e.id}|a" value="${esc(e.a || '')}"></td><td><input type="time" id="tt-${n}-${e.id}-b" data-tt="${n}|${e.id}|b" value="${esc(e.b || '')}"></td><td class="n">${d != null && d > 0 ? (d >= 60 ? Math.floor(d / 60) + ' h ' : '') + (d % 60 ? d % 60 + ' min' : '') : ''}</td><td class="sr"><button class="del ${arm === 'tt' + e.id ? 'arm' : ''}" data-act="ttdel" data-v="${n}|${e.id}">${arm === 'tt' + e.id ? 'Conferma' : 'Togli'}</button></td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="margin-top:0">Nessuna attività. Puoi partire dal programma standard IPF: pesata e controllo attrezzatura da 2 ore a 30 minuti prima dell’inizio, riunione, le alzate e le premiazioni${si.start ? '' : ' (imposta prima l’ora di inizio della sessione in Stampe → Orari delle sessioni, così gli orari si calcolano da soli)'}.</p>`}
+    <div class="row"><button data-act="ttadd" data-v="${n}">+ Aggiungi attività</button>${tt.length ? '' : `<button class="primary" data-act="ttipf" data-v="${n}">Crea programma IPF</button>`}</div></div></div>`; };
+  const pr = ss.map(n => `<h2>${esc(sessTitle(n))}</h2><table><thead><tr><th>Attività</th><th>Inizio</th><th>Fine</th></tr></thead><tbody>${ttOf(n).map(e => `<tr><td>${esc(e.t || '')}</td><td>${esc(e.a || '')}</td><td>${esc(e.b || '')}</td></tr>`).join('')}</tbody></table>`).join('');
+  return shell(`<div class="ap-page st-page noprint"><div class="at-head"><h2>Programma</h2><div class="afbar" style="margin:0"><button class="primary" data-act="orgprint">Stampa / PDF</button></div></div><p class="note" style="margin-top:0">Gli orari di ogni sessione. Nella sezione Staff ogni ruolo può prendere l’orario da una di queste attività.</p>${ss.map(card).join('')}</div>
+  <section class="org-pr"><h1>${esc(S.meet.name)} · Programma</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${pr}</section>`);
 }
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
@@ -1336,7 +1366,7 @@ function render() {
     const v = R.v;
     cls = 'r-' + (v.startsWith('overlay') ? 'overlay' : v) + (v === 'overlay-verde' ? ' green' : '');
     if (REGIA.includes(v) && !isOwner()) html = vNoAccess();
-    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, staff: vStaff, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
+    else html = { gara: vGara, atleti: vAtleti, classifiche: vClass, schermi: vSchermi, impostazioni: vImpost, tabellone: vTab, overlay: vOverlay, 'overlay-verde': vOverlay, 'overlay-classifica': vOvClass, 'overlay-timer': vOvTimer, speaker: vSpeaker, chiamata: vChiamata, controlli: vControlli, staff: vStaff, programma: vProg, stampe: vStampe, risultati: vPub, giudice: () => vJudge(R.seat) }[v]();
   }
   document.body.className = cls + ((R.home || loadErr || (meet && (REGIA.includes(R.v) || R.v === 'risultati'))) ? ' sheet' : '');
   const fp = flipCapture();
@@ -1360,6 +1390,9 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (d.org) { const v = t.value.trim(); mutate(() => { const o = orgOf(), c = Object.assign({}, o.c || {}); if (v) c[d.org] = v; else delete c[d.org]; S.org = Object.assign({}, o, { c }); }); return; }
+  if (d.tt) { const [n, id, f] = d.tt.split('|'), v = t.value.trim(); mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[n] = (tt[n] || []).map(e => e.id === id ? Object.assign({}, e, { [f]: v }) : e); S.org = Object.assign({}, o, { tt }); }); return; }
+  if (d.orgref !== undefined) { const id = t.value; mutate(() => { const o = orgOf(), h = Object.assign({}, o.h || {}), cur = h[d.orgref] || {}; h[d.orgref] = id ? { ref: id } : { a: cur.a || '', b: cur.b || '' }; S.org = Object.assign({}, o, { h }); }); return; }
+  if (d.orgh) { const [k, n, f] = d.orgh.split('|'), v = t.value; mutate(() => { const o = orgOf(), h = Object.assign({}, o.h || {}), cur = roleTime(k, n); h[k + '|' + n] = Object.assign({ a: cur.a, b: cur.b }, { [f]: v }); S.org = Object.assign({}, o, { h }); }); return; }
   if (d.orgt) { const v = t.value.trim() || 'Altro ruolo'; mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: (o.x || []).map(x => x.k === d.orgt ? Object.assign({}, x, { t: v }) : x) }); }); return; }
   if (d.orgadd !== undefined && t.value) { const g = t.value; mutate(() => { const o = orgOf(); S.org = Object.assign({}, o, { x: [...(o.x || []), { k: 'x' + uid(), g, t: 'Nuovo ruolo', n: 1 }] }); }); return; }
   if (d.pref === 'tips') { try { localStorage.setItem('rm-tips', t.checked ? 'on' : 'off'); } catch (err) {} tipHide(); toast(t.checked ? 'Suggerimenti sui pulsanti attivi' : 'Suggerimenti sui pulsanti disattivati'); return; }
@@ -1401,6 +1434,16 @@ document.addEventListener('change', e => {
   else if (d.brk === 'label') mutate(() => { S.brk = Object.assign(brk(), { label: t.value.trim() || 'Pausa' }); });
   else if (d.clkset === 'a') { const r = parseDur(t.value, 1000); clkEdit = false; if (r != null && isOwner()) { S.clock = S.clock.run ? { run: true, end: Date.now() + r, rem: 0 } : { run: false, end: 0, rem: r }; save(); } else render(); }
   else if (d.clkset === 'b') { const r = parseDur(t.value, 60000); if (r != null) mutate(() => { const b = brk(); S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r }) : Object.assign(b, { rem: r }); }); else render(); }
+});
+// incolla più nomi (uno per riga) in una casella dello staff: riempie le caselle sotto della stessa sessione
+document.addEventListener('paste', e => {
+  const t = e.target, d = t && t.dataset; if (!d || !d.org) return;
+  const txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\r\n\t]/.test(txt.trim())) return;
+  e.preventDefault();
+  const vals = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(r => r.split('\t')[0].trim());
+  const n = d.org.split('|')[2], ins = [...document.querySelectorAll('[data-org]')].filter(x => x.dataset.org.split('|')[2] === n), k = ins.indexOf(t);
+  mutate(() => { const o = orgOf(), c = Object.assign({}, o.c || {}); vals.forEach((v, i) => { const x = ins[k + i]; if (!x) return; if (v) c[x.dataset.org] = v; else delete c[x.dataset.org]; }); S.org = Object.assign({}, o, { c }); });
+  toast(`${Math.min(vals.length, ins.length - k)} nomi incollati`);
 });
 document.addEventListener('toggle', e => { const t = e.target; if (t.tagName === 'DETAILS' && t.id) { if (t.open) openDetails.add(t.id); else openDetails.delete(t.id); } }, true);
 document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.af === 'q') { af.q = e.target.value; render(); } else if (d.cf === 'q') { cf.q = e.target.value; render(); } });
