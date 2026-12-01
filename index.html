@@ -1395,6 +1395,16 @@ body:has(.modal) .gd,body:has(.modal) .gd-pill{display:none}
 /* con la guida aperta il contenuto si sposta a destra, così la guida non copre niente */
 @media (min-width:900px){body:has(aside.gd) main.wrap{padding-left:calc(300px + 36px)!important}}
 @media (max-width:899px){.gd{top:auto;bottom:14px}}
+
+/* guida: passo finito, freccia verso il passo successivo */
+.gd-nx{margin:-4px 0 10px!important;font-size:12.5px!important;color:var(--ink,#111)!important}
+.gd-f .gd-next{flex:1;animation:gdnext 1.4s ease-in-out infinite;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes gdnext{0%,100%{box-shadow:0 0 0 0 rgba(215,38,43,.5)}50%{box-shadow:0 0 0 5px rgba(215,38,43,0)}}
+.gd-arr{display:inline-block;margin-left:4px;animation:gdarr 1s ease-in-out infinite}
+@keyframes gdarr{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+.top .tabs a.gd-tab{position:relative;color:#fff!important;background:rgba(215,38,43,.45);border-radius:7px;animation:gdtabp 1.4s ease-in-out infinite}
+.top .tabs a.gd-tab::after{content:'';position:absolute;top:5px;right:3px;width:7px;height:7px;border-radius:50%;background:#ff4d52;box-shadow:0 0 0 2px #111}
+@keyframes gdtabp{0%,100%{background:rgba(215,38,43,.45)}50%{background:rgba(215,38,43,.2)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

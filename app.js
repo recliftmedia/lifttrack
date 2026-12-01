@@ -648,14 +648,17 @@ function guidePanel() {
   return `<aside class="gd noprint" aria-label="Guida alla preparazione della gara"><div class="gd-h"><span>Passo ${i + 1} di ${GUIDE.length}</span><button class="gd-ic" data-act="gdmin" title="Riduci la guida" aria-label="Riduci la guida">–</button><button class="gd-ic" data-act="gdend" title="Chiudi la guida (la riapri da Impostazioni)" aria-label="Chiudi la guida">×</button></div>
   <h3>${esc(st.t)}${done ? '<i class="gd-ok">Fatto</i>' : ''}</h3><p>${esc(st.d)}</p>
   ${here ? '' : `<button class="gd-go" data-act="gdgo" data-v="${i}">Vai a ${esc(({ impostazioni: 'Impostazioni', atleti: 'Atleti', programma: 'Timetable', staff: 'Staff', giudici: 'Giudici', stampe: 'Stampe', schermi: 'Schermi', gara: 'Gara' })[st.v])}</button>`}
-  <div class="gd-dots">${dots}</div>
-  <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary" data-act="gdgo" data-v="${i + 1}">${done ? 'Avanti' : 'Salta'}</button>`}</div></aside>`;
+  <div class="gd-dots">${dots}</div>${done && !last ? `<p class="gd-nx">Prossimo passo: <b>${esc(GUIDE[i + 1].t)}</b></p>` : ''}
+  <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary ${done ? 'gd-next' : ''}" data-act="gdgo" data-v="${i + 1}">${done ? `Avanti <span class="gd-arr" aria-hidden="true">→</span>` : 'Salta'}</button>`}</div></aside>`;
 }
 function guideAfter() {
   const g = gGet(); if (!g || g.end || !meet || !isBoss()) return;
   const st = GUIDE[g.step || 0]; if (!st) return;
   if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
-  document.querySelectorAll('.gd-hl').forEach(e => e.classList.remove('gd-hl'));
+  document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab'));
+  // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
+  const nx = GUIDE[(g.step || 0) + 1];
+  if (!g.min && nx && gDone(st, g) && nx.v !== R.v) { const tab = [...document.querySelectorAll('.top .tabs a')].find(a => a.getAttribute('href') === href(nx.v)); if (tab) tab.classList.add('gd-tab'); }
   if (g.min || R.v !== st.v || !st.hl) return;
   // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
   const sel = Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) ? null : st.hl);
