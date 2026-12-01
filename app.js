@@ -651,14 +651,26 @@ function guidePanel() {
   <div class="gd-dots">${dots}</div>${done && !last ? `<p class="gd-nx">Prossimo passo: <b>${esc(GUIDE[i + 1].t)}</b></p>` : ''}
   <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary ${done ? 'gd-next' : ''}" data-act="gdgo" data-v="${i + 1}">${done ? `Avanti <span class="gd-arr" aria-hidden="true">→</span>` : 'Salta'}</button>`}</div></aside>`;
 }
+// freccia in sovrimpressione sotto la scheda del passo successivo (fuori dalla barra, che la taglierebbe)
+function gArrow(tab) {
+  let a = document.getElementById('gd-arrow');
+  if (!tab) { if (a) a.remove(); return; }
+  if (!a) { a = document.createElement('div'); a.id = 'gd-arrow'; a.className = 'noprint'; a.setAttribute('aria-hidden', 'true'); a.innerHTML = '<svg viewBox="0 0 24 34" width="24" height="34"><path d="M12 3v28M3 12l9-9 9 9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vai qui</span>'; document.body.appendChild(a); }
+  const place = () => { if (!tab.isConnected) return; const r = tab.getBoundingClientRect(); a.style.left = (r.left + r.width / 2) + 'px'; a.style.top = (r.bottom + 6) + 'px'; };
+  place(); a._tab = tab;
+}
+addEventListener('resize', () => { const a = document.getElementById('gd-arrow'); if (a && a._tab) gArrow(a._tab); });
+document.addEventListener('scroll', e => { const a = document.getElementById('gd-arrow'); if (a && a._tab && e.target && e.target.closest && e.target.closest('.tabs')) gArrow(a._tab); }, true);
 function guideAfter() {
-  const g = gGet(); if (!g || g.end || !meet || !isBoss()) return;
-  const st = GUIDE[g.step || 0]; if (!st) return;
+  const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); return; }
+  const st = GUIDE[g.step || 0]; if (!st) { gArrow(null); return; }
   if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
   document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab'));
   // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
   const nx = GUIDE[(g.step || 0) + 1];
-  if (!g.min && nx && gDone(st, g) && nx.v !== R.v) { const tab = [...document.querySelectorAll('.top .tabs a')].find(a => a.getAttribute('href') === href(nx.v)); if (tab) tab.classList.add('gd-tab'); }
+  let tab = null;
+  if (!g.min && nx && gDone(st, g) && nx.v !== R.v) { tab = [...document.querySelectorAll('.top .tabs a')].find(a => a.getAttribute('href') === href(nx.v)); if (tab) tab.classList.add('gd-tab'); }
+  gArrow(tab);
   if (g.min || R.v !== st.v || !st.hl) return;
   // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
   const sel = Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) ? null : st.hl);
