@@ -543,6 +543,9 @@ const ACT = {
   orghadd: v => { const [k, n] = v.split('|'); mutate(() => setRoleTimes(k, n, a => [...a, { id: 'h' + uid(), l: '', a: '', b: '' }])); },
   orghdel: v => { const [k, n, id] = v.split('|'); mutate(() => setRoleTimes(k, n, a => a.filter(x => x.id !== id))); },
   ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
+  pzopen: () => { pz = pz || pzDef(); render(); },
+  pzclose: () => { pz = null; render(); },
+  pzapply: () => { if (!pz) return; const started = S.lifters.some(l => evs().some(L => (l[L] || []).some(a => a.r != null))); if (started && arm !== 'pz') { arm = 'pz'; render(); return; } pzApply(); },
   ttipf: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = ttIPF(+v); S.org = Object.assign({}, o, { tt }); }),
   ttmv: v => { const [n, id, dd] = v.split('|'); mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}), a = [...(tt[n] || [])], i = a.findIndex(e => e.id === id), j = i + +dd; if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; tt[n] = a; S.org = Object.assign({}, o, { tt }); }); },
   ttcopy: v => { ttClip = { from: +v, items: JSON.parse(JSON.stringify(ttOf(+v))) }; toast(`${sessTitle(+v)} copiata: premi “Incolla” nella sessione dove vuoi le stesse attività.`); render(); },
@@ -1180,8 +1183,108 @@ function vProg() {
     ${tt.length ? `<table class="grid tt-t"><colgroup><col style="width:96px"><col style="width:24%"><col style="width:120px"><col style="width:120px"><col style="width:96px"><col><col style="width:118px"></colgroup><thead><tr><th></th><th>Attività</th><th>Inizio</th><th>Fine</th><th class="n">Durata</th><th>Note</th><th></th></tr></thead><tbody>${tt.map((e, i) => { const d = hm(e.b) != null && hm(e.a) != null ? hm(e.b) - hm(e.a) : null; return `<tr data-ttrow="${n}|${e.id}"><td class="tt-mv"><span class="tt-h" draggable="true" data-ttdrag="${n}|${e.id}" title="Trascina per spostare">⋮⋮</span><button class="tt-ar" data-act="ttmv" data-v="${n}|${e.id}|-1" ${i ? '' : 'disabled'} title="Sposta su" aria-label="Sposta su">↑</button><button class="tt-ar" data-act="ttmv" data-v="${n}|${e.id}|1" ${i < tt.length - 1 ? '' : 'disabled'} title="Sposta giù" aria-label="Sposta giù">↓</button></td><td><input id="tt-${n}-${e.id}-t" data-tt="${n}|${e.id}|t" value="${esc(e.t || '')}" placeholder="Attività"></td><td><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="tt-${n}-${e.id}-a" data-tt="${n}|${e.id}|a" value="${esc(e.a || '')}"></td><td><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="tt-${n}-${e.id}-b" data-tt="${n}|${e.id}|b" value="${esc(e.b || '')}"></td><td class="n">${d != null && d > 0 ? (d >= 60 ? Math.floor(d / 60) + ' h ' : '') + (d % 60 ? d % 60 + ' min' : '') : ''}</td><td><input id="tt-${n}-${e.id}-x" data-tt="${n}|${e.id}|x" value="${esc(e.x || '')}" placeholder="Dove, chi, cosa portare…"></td><td class="sr"><button class="tt-del ${arm === 'tt' + e.id ? 'arm' : ''}" data-act="ttdel" data-v="${n}|${e.id}" title="${arm === 'tt' + e.id ? 'Premi di nuovo per togliere l’attività' : 'Togli questa attività'}">${arm === 'tt' + e.id ? 'Conferma' : 'Togli'}</button></td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="margin-top:0">Nessuna attività. Puoi partire dalla timetable standard IPF: pesata e controllo attrezzatura da 2 ore a 30 minuti prima dell’inizio, riunione, le alzate e le premiazioni${si.start ? '' : ' (scrivi prima qui sopra l’ora di inizio gara, così gli orari si calcolano da soli)'}.</p>`}
     <div class="row"><button data-act="ttadd" data-v="${n}">+ Aggiungi attività</button>${tt.length ? '' : `<button class="primary" data-act="ttipf" data-v="${n}">Crea timetable IPF</button>`}<span class="tt-cp">${tt.length ? `<button data-act="ttcopy" data-v="${n}" title="Copia tutte le attività di questa sessione, da incollare in un’altra">${ttClip && ttClip.from === n ? 'Copiata ✓' : 'Copia sessione'}</button>` : ''}${ttClip && ttClip.from !== n ? `<button class="${arm === 'ttp' + n ? 'danger arm' : ''}" data-act="ttpaste" data-v="${n}" title="${tt.length ? 'Sostituisce le attività di questa sessione con quelle copiate' : 'Incolla le attività copiate'}">${arm === 'ttp' + n ? 'Conferma: sostituisci' : `Incolla da ${esc(sessTitle(ttClip.from))}`}</button>` : ''}</span></div></div></div>`; };
   const pr = ss.map(n => `<h2>${esc(sessTitle(n))}</h2><table><thead><tr><th>Attività</th><th>Inizio</th><th>Fine</th><th>Note</th></tr></thead><tbody>${ttOf(n).map(e => `<tr><td>${esc(e.t || '')}</td><td>${esc(e.a || '')}</td><td>${esc(e.b || '')}</td><td>${esc(e.x || '')}</td></tr>`).join('')}</tbody></table>`).join('');
-  return shell(`<div class="ap-page st-page noprint"><div class="at-head"><h2>Timetable</h2><div class="afbar" style="margin:0"><button class="primary" data-act="orgprint">Stampa / PDF</button></div></div><p class="note" style="margin-top:0">Gli orari di ogni sessione. Da qui li prendono le Stampe (pesata e inizio gara) e lo Staff (l’orario di ogni ruolo).</p>${ss.map(card).join('')}</div>
-  <section class="org-pr"><h1>${esc(S.meet.name)} · Timetable</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${pr}</section>`);
+  return shell(`<div class="ap-page st-page noprint"><div class="at-head"><h2>Timetable</h2><div class="afbar" style="margin:0"><button data-act="pzopen" ${S.lifters.length ? '' : 'disabled'} title="Divide gli atleti in sessioni e gruppi per categoria e totale dichiarato e propone gli orari, come nelle nomination IPF/FIPL">Proponi orari</button><button class="primary" data-act="orgprint">Stampa / PDF</button></div></div><p class="note" style="margin-top:0">Gli orari di ogni sessione. Da qui li prendono le Stampe (pesata e inizio gara) e lo Staff (l’orario di ogni ruolo).</p>${ss.map(card).join('')}</div>
+  ${pzModal()}<section class="org-pr"><h1>${esc(S.meet.name)} · Timetable</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${pr}</section>`);
+}
+// "Proponi orari": divide gli atleti in sessioni e gruppi e propone gli orari, con la logica delle nomination
+// FIPL/IPF: per categoria di peso, totali dichiarati crescenti (i più bassi alzano prima), gruppi da al massimo
+// 14 atleti (IPF: obbligatori da 15), le categorie piccole si uniscono a quella vicina, pesata da 2 ore a 30 minuti prima
+let pz = null;
+const PZ_T = ['09:00', '14:30', '19:00'];
+const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 2, t: PZ_T.slice(), max: 12, min: 10, gps: 3, sec: 55, order: 'FM', sep: false });
+const pzTot = l => evs().reduce((s, L) => s + (+((l[L] || [])[0] || {}).w || 0), 0);
+const pzWc = w => { const s = String(w || ''); return parseFloat(s) + (s.endsWith('+') ? 0.5 : 0); };
+const pzSlot = t => { const h = hm(t); return h == null ? '' : h < 720 ? 'Mattina' : h < 1080 ? 'Pomeriggio' : 'Sera'; };
+const pzDur = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+function pzCompute(p) {
+  const ls = S.lifters.filter(l => l.wc && l.wc !== 'FC'), skip = S.lifters.filter(l => !l.wc || l.wc === 'FC');
+  const eqs = [...new Set(ls.map(l => l.eq === 'E' ? 'E' : 'C'))];
+  // 1. una "unità" per categoria (attrezzatura, sesso, peso), atleti dal totale dichiarato più basso
+  const um = new Map();
+  ls.forEach(l => { const k = `${l.eq === 'E' ? 'E' : 'C'}|${l.sex === 'F' ? 'F' : 'M'}|${l.wc}`; if (!um.has(k)) um.set(k, []); um.get(k).push(l); });
+  const sxR = s => p.order === 'MF' ? (s === 'M' ? 0 : 1) : (s === 'F' ? 0 : 1);
+  const idx = (s, w) => { const a = WC[s] || [], v = pzWc(w); const i = a.findIndex(x => v <= x); return i < 0 ? a.length : i; };
+  let units = [...um].map(([k, a]) => { const [eq, sx, wc] = k.split('|'); return { eq, sx, wc, ls: a.slice().sort((x, y) => pzTot(x) - pzTot(y) || (x.lot ?? 999) - (y.lot ?? 999) || bySur(x, y)) }; });
+  units.sort((a, b) => (a.eq === b.eq ? 0 : a.eq === 'C' ? -1 : 1) || (p.order === 'mix' ? idx(a.sx, a.wc) - idx(b.sx, b.wc) || sxR(a.sx) - sxR(b.sx) : sxR(a.sx) - sxR(b.sx) || pzWc(a.wc) - pzWc(b.wc)));
+  // 2. categorie piccole (meno di p.min atleti) unite alla vicina dello stesso sesso e attrezzatura (es. 120+ con 120)
+  let bl = units.map(u => [u]); const sz = b => b.reduce((s, u) => s + u.ls.length, 0), same = (a, b) => a[0].eq === b[0].eq && a[0].sx === b[0].sx;
+  for (let guard = 0; guard < 200; guard++) {
+    const i = bl.findIndex((b, j) => sz(b) < p.min && ((bl[j - 1] && same(bl[j - 1], b)) || (bl[j + 1] && same(bl[j + 1], b)))); if (i < 0) break;
+    const pv = bl[i - 1] && same(bl[i - 1], bl[i]) ? i - 1 : -1, nx = bl[i + 1] && same(bl[i + 1], bl[i]) ? i + 1 : -1;
+    const j = pv < 0 ? nx : nx < 0 ? pv : sz(bl[pv]) <= sz(bl[nx]) ? pv : nx, a = Math.min(i, j);
+    bl.splice(a, 2, [...bl[a], ...bl[a + 1]]);
+  }
+  // 3. gruppi: dentro un blocco prima la categoria più piccola intera, poi le altre; gruppi equilibrati, i più forti alla fine
+  const blocks = bl.map(b => { const us = b.slice().sort((x, y) => x.ls.length - y.ls.length || pzWc(x.wc) - pzWc(y.wc)), all = us.flatMap(u => u.ls), n = all.length, g = Math.max(1, Math.ceil(n / p.max)), base = Math.floor(n / g), ex = n % g, gs = []; let k = 0;
+    for (let i = 0; i < g; i++) { const c = base + (i >= g - ex ? 1 : 0); gs.push(all.slice(k, k + c)); k += c; }
+    return { sx: b[0].sx, eq: b[0].eq, gs }; });
+  // 4. sessioni: al massimo p.gps gruppi; una categoria grande si divide su più sessioni (i totali bassi prima)
+  const ss = []; let cur = null;
+  const open = () => { cur = { gs: [], sx: new Set() }; ss.push(cur); };
+  blocks.forEach(b => {
+    const m = b.gs.length;
+    if (m > p.gps) { const s = Math.ceil(m / p.gps), bs = Math.floor(m / s), ex = m % s; let k = 0; for (let i = 0; i < s; i++) { const c = bs + (i >= s - ex ? 1 : 0); open(); b.gs.slice(k, k + c).forEach(g => cur.gs.push(g)); cur.sx.add(b.sx); k += c; } cur = null; return; }
+    if (!cur || cur.gs.length + m > p.gps || (p.sep && cur.sx.size && !cur.sx.has(b.sx))) open();
+    b.gs.forEach(g => cur.gs.push(g)); cur.sx.add(b.sx);
+  });
+  // 5. orari: sessioni per giorno, pesata da 2 ore a 30 minuti prima (IPF 5), stima della durata
+  const spd = Math.max(1, Math.min(3, +p.spd || 2)), d0 = new Date((p.date || S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00'), A = evs().length;
+  const out = ss.map((s, i) => { const day = Math.floor(i / spd), sl = i % spd, dt = new Date(d0); dt.setDate(dt.getDate() + day);
+    const st = hm(p.t[sl] || PZ_T[sl]), N = s.gs.reduce((a, g) => a + g.length, 0), per = Math.round(N * 3 * (+p.sec || 55) / 60), br = s.gs.length > 1 ? 10 : 20;
+    const lifts = evs().map((L, j) => ({ L, a: st + j * (per + br), b: st + j * (per + br) + per }));
+    return { n: i + 1, day, sl, date: dt.toISOString().slice(0, 10), start: st, weigh: [st - 120, st - 30], N, lifts, end: lifts[A - 1].b, gs: s.gs, br }; });
+  const warns = [];
+  out.forEach((s, i) => { const nx = out[i + 1]; if (nx && nx.day === s.day && s.end > nx.start) warns.push(`La sessione ${s.n} finisce verso le ${mh(s.end)}, dopo l’inizio della sessione ${nx.n} (${mh(nx.start)}): togli una sessione al giorno, sposta l’orario o metti meno gruppi per sessione.`); if (s.start == null) warns.push(`Manca l’orario di inizio per la sessione ${s.n}.`); });
+  out.forEach(s => s.gs.forEach((g, j) => { if (g.length < 6) warns.push(`Sessione ${s.n}, gruppo ${j + 1}: ${g.length} ${g.length === 1 ? 'atleta' : 'atleti'}. Con meno di 6 atleti c’è il tempo di compensazione IPF.`); }));
+  const noTot = ls.filter(l => !pzTot(l)).length;
+  return { out, skip, noTot, eqs, warns };
+}
+const pzCats = (g, eqs) => { const m = new Map(); g.forEach(l => { const k = `${eqs.length > 1 ? (l.eq === 'E' ? 'Equipped ' : 'Classic ') : ''}${l.sex === 'F' ? 'F' : 'M'} ${l.wc}`; m.set(k, (m.get(k) || 0) + 1); }); return [...m].map(([k, n]) => m.size > 1 ? `${k} (${n})` : k).join(' + '); };
+function pzModal() {
+  if (!pz) return '';
+  const p = pz, r = pzCompute(p), started = S.lifters.some(l => evs().some(L => (l[L] || []).some(a => a.r != null)));
+  const tin = i => `<label>${i + 1}ª sessione · inizio<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-t${i}" data-pz="t${i}" value="${esc(p.t[i] || '')}"></label>`;
+  const nf = (k, lab, mn, mx, tip) => `<label title="${esc(tip)}">${lab}<input type="number" id="pz-${k}" data-pz="${k}" min="${mn}" max="${mx}" value="${esc(p[k])}"></label>`;
+  const opts = `<div class="pz-o"><label>Primo giorno<input type="date" id="pz-date" data-pz="date" value="${esc(p.date)}"></label>
+    <label>Sessioni al giorno<select id="pz-spd" data-pz="spd">${[1, 2, 3].map(n => `<option value="${n}" ${+p.spd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    ${Array.from({ length: +p.spd }, (_, i) => tin(i)).join('')}
+    ${nf('max', 'Atleti per gruppo, al massimo', 6, 14, 'Il regolamento IPF rende obbligatori i gruppi da 15 atleti: il massimo qui è 14')}
+    ${nf('gps', 'Gruppi per sessione', 1, 6, 'Quanti gruppi alzano nella stessa sessione, uno dopo l’altro su ogni alzata')}
+    ${nf('min', 'Categoria piccola sotto', 2, 14, 'Una categoria con meno atleti di questo numero si unisce in un gruppo con la categoria vicina (es. 120+ con i 120 più leggeri)')}
+    ${nf('sec', 'Secondi per tentativo (stima)', 30, 120, 'Serve solo a stimare quando finisce la sessione: comprende caricamento e chiamata')}
+    <label>Ordine delle categorie<select id="pz-order" data-pz="order"><option value="FM" ${p.order === 'FM' ? 'selected' : ''}>Prima le donne</option><option value="MF" ${p.order === 'MF' ? 'selected' : ''}>Prima gli uomini</option><option value="mix" ${p.order === 'mix' ? 'selected' : ''}>Insieme, per peso</option></select></label>
+    <label class="pz-ck"><input type="checkbox" id="pz-sep" data-pz="sep" ${p.sep ? 'checked' : ''}>Donne e uomini in sessioni diverse</label></div>`;
+  const dlong = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const sess = r.out.map(s => `<div class="pz-s"><div class="pz-sh"><b>Sessione ${s.n} · ${esc(dlong(s.date))} · ${pzSlot(mh(s.start))}</b><span>Pesata ${mh(s.weigh[0])}–${mh(s.weigh[1])} · Inizio ${mh(s.start)} · Fine stimata ${mh(s.end)} · ${s.N} atleti</span></div>
+    <table class="grid pz-t"><thead><tr><th>Gruppo</th><th>Categorie</th><th class="n">Atleti</th><th class="n">Totale dichiarato</th></tr></thead><tbody>${s.gs.map((g, j) => { const t = g.map(pzTot).filter(Boolean); return `<tr><td>Gruppo ${j + 1}</td><td>${esc(pzCats(g, r.eqs))}</td><td class="n">${g.length}</td><td class="n">${t.length ? `${fmt(Math.min(...t))}–${fmt(Math.max(...t))} kg` : '—'}</td></tr>`; }).join('')}</tbody></table>
+    <p class="pz-l">${s.lifts.map(x => `${LN[x.L]} ${mh(x.a)}–${mh(x.b)}`).join(' · ')} · pause di ${s.br} minuti tra le alzate</p></div>`).join('');
+  const notes = [r.noTot ? `${r.noTot} ${r.noTot === 1 ? 'atleta non ha' : 'atleti non hanno'} ancora le aperture: il totale dichiarato (somma delle aperture) vale 0 e ${r.noTot === 1 ? 'finisce' : 'finiscono'} nei primi gruppi della categoria.` : '', r.skip.length ? `${r.skip.length} ${r.skip.length === 1 ? 'atleta senza categoria di peso (o fuori classifica) resta' : 'atleti senza categoria di peso (o fuori classifica) restano'} nella sessione e nel gruppo di adesso: ${esc(r.skip.slice(0, 6).map(l => l.name || 'senza nome').join(', '))}${r.skip.length > 6 ? '…' : ''}.` : '', r.out.length ? '' : 'Nessun atleta ha ancora la categoria di peso.'].filter(Boolean), warns = r.warns;
+  return `<div class="modal noprint" role="dialog" aria-modal="true" aria-label="Proponi orari"><div class="modal-c pz"><div class="modal-h"><h3>Proponi orari · ${S.lifters.length} atleti</h3></div>
+  <p class="note">Come nelle nomination FIPL: ogni categoria in ordine di totale dichiarato (la somma delle aperture), i più bassi nei primi gruppi; le categorie grandi si dividono in più gruppi e, se serve, su più sessioni; le piccole si uniscono alla vicina. La pesata apre 2 ore prima e chiude 30 minuti prima dell’inizio (IPF 5); tra le alzate 10 minuti con più gruppi, 20 con uno solo (IPF 6.1).</p>
+  ${opts}${warns.length ? `<div class="pz-w">${warns.map(w => `<p>⚠︎ ${esc(w)}</p>`).join('')}</div>` : ''}${notes.length ? `<div class="pz-n">${notes.map(n => `<p>${n}</p>`).join('')}</div>` : ''}
+  <div class="pz-list">${sess}</div>
+  <div class="modal-f pz-f"><span class="note">${started ? '<b>La gara è già iniziata:</b> applicando cambiano sessioni e gruppi degli atleti. ' : ''}Applica sostituisce sessioni, gruppi e timetable; si torna indietro con Annulla.</span><button class="ap-btn sm" data-act="pzclose">Chiudi</button><button class="ap-btn sm blue ${started && arm === 'pz' ? 'arm' : ''}" data-act="pzapply" ${r.out.length ? '' : 'disabled'}>${started && arm === 'pz' ? 'Conferma: applica' : 'Applica'}</button></div></div></div>`;
+}
+function pzApply() {
+  const r = pzCompute(pz);
+  mutate(() => {
+    const sess = {}, tt = Object.assign({}, orgOf().tt || {}), old = new Set(Object.keys(tt));
+    r.out.forEach(s => {
+      s.gs.forEach((g, j) => g.forEach(l => { const x = findL(l.id); if (x) x.flight = flKey(s.n, j + 1); }));
+      sess[s.n] = Object.assign({}, (S.meet.sess || {})[s.n] || {}, { name: pzSlot(mh(s.start)), date: s.date, start: mh(s.start), weighRef: '', startRef: '' });
+      const e = (t, a, b, x) => ({ id: 't' + uid(), t, a: mh(a), b: b == null ? '' : mh(b), x: x || '' });
+      tt[s.n] = [e('Pesata', s.weigh[0], s.weigh[1]), e('Controllo attrezzatura', s.weigh[0], s.weigh[1]), e('Riunione arbitri e speaker', s.start - 30, s.start - 15),
+        ...s.lifts.map(x => e(LN[x.L], x.a, x.b, `stima · ${s.gs.length > 1 ? `gruppi 1–${s.gs.length}` : 'un gruppo'}, ${s.N} atleti`)), e('Premiazioni', s.end + 15, null, 'orario indicativo')];
+      old.delete(String(s.n));
+    });
+    // le sessioni che non servono più si tolgono, se nessun atleta (senza categoria) è rimasto lì
+    const keep = new Set(S.lifters.map(l => String(flParts(l.flight)[0])));
+    old.forEach(k => { if (!keep.has(k)) delete tt[k]; });
+    Object.keys(S.meet.sess || {}).forEach(k => { if (!sess[k] && keep.has(k)) sess[k] = S.meet.sess[k]; });
+    S.meet.sess = sess; S.org = Object.assign({}, orgOf(), { tt });
+    const f = flights(); if (!f.includes(S.cur.flight)) S.cur.flight = f[0] || '1-1'; delete S.cur.pin; delete S.ret;
+  });
+  pz = null; arm = null; render(); toast('Sessioni, gruppi e timetable aggiornati. Annulla per tornare indietro.');
 }
 function vImpost() {
   const m = S.meet, f = (k, l, t = 'text') => `<label>${l}<input id="m-${k}" data-m="${k}" type="${t}" value="${esc(m[k] || '')}"></label>`;
@@ -1530,7 +1633,7 @@ document.addEventListener('click', e => {
   const th = !e.target.closest('[data-act], .help, input, select') && e.target.closest('th[data-sort]');
   if (th) { ACT.sort(th.dataset.sort); return; }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled) { const f = ACT[b.dataset.act]; if (f) f(b.dataset.v, b, e); if (arm && !['del', 'reset', 'delmeet', 'ttdel', 'ttpaste', 'staffdel', 'staffleave', 'lotdraw'].includes(b.dataset.act)) { arm = null; render(); } return; }
+  if (b && !b.disabled) { const f = ACT[b.dataset.act]; if (f) f(b.dataset.v, b, e); if (arm && !['del', 'reset', 'delmeet', 'ttdel', 'ttpaste', 'staffdel', 'staffleave', 'lotdraw', 'pzapply'].includes(b.dataset.act)) { arm = null; render(); } return; }
   const a = e.target.closest('a[href^="/"]');
   if (a && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); nav(a.getAttribute('href')); }
 });
@@ -1562,6 +1665,7 @@ document.addEventListener('change', e => {
   }
   else if (d.cf !== undefined && t.tagName === 'SELECT') { cf[d.cf] = t.value; render(); }
   else if (d.pr !== undefined) { pr[d.pr] = t.value; render(); }
+  else if (d.pz && pz) { const k = d.pz; if (k[0] === 't' && k.length === 2) { const z = normTime(t.value); if (z === null) { toast('Orario non valido: scrivi per esempio 9:30 o 0930'); } else if (z) pz.t[+k[1]] = z; } else if (k === 'sep') pz.sep = t.checked; else if (k === 'date' || k === 'order') pz[k] = t.value; else { const lim = { spd: [1, 3], max: [6, 14], gps: [1, 6], min: [2, 14], sec: [30, 120] }[k], v = Math.round(num(t.value) ?? pz[k]); pz[k] = Math.max(lim[0], Math.min(lim[1], v)); } render(); }
   else if (d.mb) { mutate(() => { S.meet[d.mb] = d.inv ? !t.checked : t.checked; }); }
   else if (d.psref) { const [n, k] = d.psref.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
   else if (d.ps) { const [n, k] = d.ps.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }

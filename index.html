@@ -1230,6 +1230,25 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .tbx-bar svg{max-width:34vw}
 .tbx-w{white-space:nowrap}
 .tbx-card:not(.r):not(.b):not(.y){border-color:transparent}
+
+/* Proponi orari */
+.modal-c.pz{width:min(980px,100%);max-height:90vh}
+.pz-o{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px;margin:12px 0}
+.pz-o label{display:grid;gap:4px;font-size:12.5px;color:var(--mute)}
+.pz-o input,.pz-o select{width:100%}
+.pz-o .pz-ck{display:flex;align-items:center;gap:8px;align-self:end;color:var(--ink,inherit);padding-bottom:8px}
+.pz-o .pz-ck input{width:auto}
+.pz-w{background:#fff4e5;border:1px solid #f3c58b;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:13px}
+.pz-w p,.pz-n p{margin:3px 0}
+.pz-n{font-size:12.5px;color:var(--mute);margin:6px 0}
+.pz-list{display:grid;gap:12px;margin-top:10px}
+.pz-s{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pz-sh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-bottom:6px}
+.pz-sh b{font-size:14px}.pz-sh span{font-size:12.5px;color:var(--mute)}
+.pz-t{width:100%}.pz-t td,.pz-t th{padding:5px 8px}
+.pz-l{font-size:12px;color:var(--mute);margin:6px 0 0}
+.pz-f{gap:8px;align-items:center;position:sticky;bottom:-18px;background:var(--card);padding:10px 0 4px}
+.pz-f .note{flex:1;margin:0;font-size:12px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
