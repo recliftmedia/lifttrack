@@ -35,6 +35,24 @@ function sample(name) {
   return s;
 }
 
+// atleti finti generati a caso (per provare "Proponi orari" e le altre schermate senza dati veri)
+function randLifters(n) {
+  const FN = { F: ['Giulia', 'Sara', 'Martina', 'Chiara', 'Elena', 'Francesca', 'Alessia', 'Valentina', 'Federica', 'Laura', 'Anna', 'Ilaria', 'Silvia', 'Marta', 'Noemi', 'Beatrice'], M: ['Luca', 'Marco', 'Andrea', 'Matteo', 'Davide', 'Simone', 'Francesco', 'Alessandro', 'Lorenzo', 'Gabriele', 'Riccardo', 'Stefano', 'Paolo', 'Nicola', 'Antonio', 'Giuseppe'] };
+  const SN = ['Rossi', 'Russo', 'Ferrari', 'Esposito', 'Bianchi', 'Romano', 'Colombo', 'Ricci', 'Marino', 'Greco', 'Bruno', 'Gallo', 'Conti', 'De Luca', 'Mancini', 'Costa', 'Giordano', 'Rizzo', 'Lombardi', 'Moretti', 'Barbieri', 'Fontana', 'Santoro', 'Mariani', 'Rinaldi', 'Caruso', 'Ferri', 'Galli', 'Leone', 'Longo'];
+  const TEAMS = ['Barbell Torino', 'Forza Verona', 'Powerhouse Bari', 'Iron Club Milano', 'Strength Lab Roma', 'Power Gym Napoli', 'Heavy Team Bologna'];
+  const CL = { F: [[47, 41, 47], [52, 47, 52], [57, 52, 57], [63, 57, 63], [69, 63, 69], [76, 69, 76], [84, 76, 84], [90, 84.1, 95]], M: [[59, 53, 59], [66, 59, 66], [74, 66, 74], [83, 74, 83], [93, 83, 93], [105, 93, 105], [120, 105, 120], [130, 120.1, 140]] };
+  const W = { F: [1, 2, 3, 3, 2, 2, 1, 1], M: [1, 2, 3, 4, 4, 3, 2, 1] }, R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const DIV = ['Open', 'Open', 'Open', 'Open', 'Junior', 'Junior', 'Sub-Junior', 'Master 1', 'Master 2'];
+  const lots = Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5), out = [];
+  for (let i = 0; i < n; i++) {
+    const sex = Math.random() < .35 ? 'F' : 'M', w = W[sex], tw = w.reduce((a, b) => a + b, 0); let r = Math.random() * tw, ci = 0; while (r > w[ci]) r -= w[ci++];
+    const c = CL[sex][ci], bw = Math.round(R(c[1], c[2]) * 10) / 10, k = (sex === 'F' ? 3.2 : 5.6) * Math.pow(bw / (sex === 'F' ? 63 : 83), .55) * R(.7, 1.25);
+    const r25 = x => Math.round(x / 2.5) * 2.5, sq = r25(bw * k * .36 * (sex === 'F' ? 1.15 : 1)), be = r25(bw * k * .24 * (sex === 'F' ? .9 : 1)), de = r25(bw * k * .42 * (sex === 'F' ? 1.15 : 1));
+    const l = lifter({ name: `${pick(FN[sex])} ${pick(SN)}`, sex, div: pick(DIV), bw, team: pick(TEAMS), lot: lots[i], flight: '1-1' });
+    l.wc = autoWc(l); l.S[0].w = sq; l.B[0].w = be; l.D[0].w = de; l.tot = r25((sq + be + de) * 1.08); out.push(l);
+  }
+  return out;
+}
 /* ---------- stato ---------- */
 let session = null, meet = null, S = blank(), V = {}, ownerPin = null, staffPin = null, staffList = null, channel = null;
 let staffF = { msg: '', busy: false };
@@ -547,7 +565,9 @@ const ACT = {
   gdmin: () => { const g = gGet() || { step: 0 }; g.min = !g.min; gSet(g); render(); },
   gdend: () => { const g = gGet() || {}; g.end = true; gSet(g); render(); toast('Guida chiusa. La riapri da Impostazioni.'); },
   gdstart: () => { gSet({ step: 0 }); nav(href(GUIDE[0].v)); },
-  pzopen: () => { pz = pz || pzNew(); render(); },
+  pzopen: () => { pz = S.lifters.length ? (pz && !pz.empty ? pz : pzNew()) : { empty: true }; render(); },
+  pzatleti: () => { pz = null; nav(href('atleti')); },
+  pzsample: () => { const ls = randLifters(72); mutate(() => { S.lifters = ls; }); pz = pzNew(); render(); toast('Inseriti ' + ls.length + ' atleti di esempio generati a caso. Li togli da Impostazioni, Svuota gara.'); },
   pzreset: () => { pz = pzNew(); render(); },
   pzclose: () => { pz = null; render(); },
   pzapply: () => { if (!pz) return; const started = S.lifters.some(l => evs().some(L => (l[L] || []).some(a => a.r != null))); if (started && arm !== 'pz') { arm = 'pz'; render(); return; } pzApply(); },
@@ -1272,7 +1292,7 @@ function vProg() {
     ${tt.length ? `<table class="grid tt-t"><colgroup><col style="width:96px"><col style="width:24%"><col style="width:120px"><col style="width:120px"><col style="width:96px"><col><col style="width:118px"></colgroup><thead><tr><th></th><th>Attività</th><th>Inizio</th><th>Fine</th><th class="n">Durata</th><th>Note</th><th></th></tr></thead><tbody>${tt.map((e, i) => { const d = hm(e.b) != null && hm(e.a) != null ? hm(e.b) - hm(e.a) : null; return `<tr data-ttrow="${n}|${e.id}"><td class="tt-mv"><span class="tt-h" draggable="true" data-ttdrag="${n}|${e.id}" title="Trascina per spostare">⋮⋮</span><button class="tt-ar" data-act="ttmv" data-v="${n}|${e.id}|-1" ${i ? '' : 'disabled'} title="Sposta su" aria-label="Sposta su">↑</button><button class="tt-ar" data-act="ttmv" data-v="${n}|${e.id}|1" ${i < tt.length - 1 ? '' : 'disabled'} title="Sposta giù" aria-label="Sposta giù">↓</button></td><td><input id="tt-${n}-${e.id}-t" data-tt="${n}|${e.id}|t" value="${esc(e.t || '')}" placeholder="Attività"></td><td><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="tt-${n}-${e.id}-a" data-tt="${n}|${e.id}|a" value="${esc(e.a || '')}"></td><td><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="tt-${n}-${e.id}-b" data-tt="${n}|${e.id}|b" value="${esc(e.b || '')}"></td><td class="n">${d != null && d > 0 ? (d >= 60 ? Math.floor(d / 60) + ' h ' : '') + (d % 60 ? d % 60 + ' min' : '') : ''}</td><td><input id="tt-${n}-${e.id}-x" data-tt="${n}|${e.id}|x" value="${esc(e.x || '')}" placeholder="Dove, chi, cosa portare…"></td><td class="sr"><button class="tt-del ${arm === 'tt' + e.id ? 'arm' : ''}" data-act="ttdel" data-v="${n}|${e.id}" title="${arm === 'tt' + e.id ? 'Premi di nuovo per togliere l’attività' : 'Togli questa attività'}">${arm === 'tt' + e.id ? 'Conferma' : 'Togli'}</button></td></tr>`; }).join('')}</tbody></table>` : `<p class="note" style="margin-top:0">Nessuna attività. Puoi partire dalla timetable standard IPF: pesata e controllo attrezzatura da 2 ore a 30 minuti prima dell’inizio, riunione, le alzate e le premiazioni${si.start ? '' : ' (scrivi prima qui sopra l’ora di inizio gara, così gli orari si calcolano da soli)'}.</p>`}
     <div class="row"><button data-act="ttadd" data-v="${n}">+ Aggiungi attività</button>${tt.length ? '' : `<button class="primary" data-act="ttipf" data-v="${n}">Crea timetable IPF</button>`}<span class="tt-cp">${tt.length ? `<button data-act="ttcopy" data-v="${n}" title="Copia tutte le attività di questa sessione, da incollare in un’altra">${ttClip && ttClip.from === n ? 'Copiata ✓' : 'Copia sessione'}</button>` : ''}${ttClip && ttClip.from !== n ? `<button class="${arm === 'ttp' + n ? 'danger arm' : ''}" data-act="ttpaste" data-v="${n}" title="${tt.length ? 'Sostituisce le attività di questa sessione con quelle copiate' : 'Incolla le attività copiate'}">${arm === 'ttp' + n ? 'Conferma: sostituisci' : `Incolla da ${esc(sessTitle(ttClip.from))}`}</button>` : ''}</span></div></div></div>`; };
   const pr = ss.map(n => `<h2>${esc(sessTitle(n))}</h2><table><thead><tr><th>Attività</th><th>Inizio</th><th>Fine</th><th>Note</th></tr></thead><tbody>${ttOf(n).map(e => `<tr><td>${esc(e.t || '')}</td><td>${esc(e.a || '')}</td><td>${esc(e.b || '')}</td><td>${esc(e.x || '')}</td></tr>`).join('')}</tbody></table>`).join('');
-  return shell(`<div class="ap-page st-page noprint"><div class="at-head"><h2>Timetable</h2><div class="afbar" style="margin:0"><button data-act="pzopen" ${S.lifters.length ? '' : 'disabled'} title="Divide gli atleti in sessioni e gruppi per categoria e totale dichiarato e propone gli orari, come nelle nomination IPF/FIPL">Proponi orari</button><button class="primary" data-act="orgprint">Stampa / PDF</button></div></div><p class="note" style="margin-top:0">Gli orari di ogni sessione. Da qui li prendono le Stampe (pesata e inizio gara) e lo Staff (l’orario di ogni ruolo).</p>${ss.map(card).join('')}</div>
+  return shell(`<div class="ap-page st-page noprint"><div class="at-head"><h2>Timetable</h2><div class="afbar" style="margin:0"><button data-act="pzopen" title="Divide gli atleti in sessioni e gruppi per categoria e totale dichiarato e propone gli orari, come nelle nomination IPF/FIPL">Proponi orari</button><button class="primary" data-act="orgprint">Stampa / PDF</button></div></div><p class="note" style="margin-top:0">Gli orari di ogni sessione. Da qui li prendono le Stampe (pesata e inizio gara) e lo Staff (l’orario di ogni ruolo).</p>${ss.map(card).join('')}</div>
   ${pzModal()}<section class="org-pr"><h1>${esc(S.meet.name)} · Timetable</h1><p>${esc([S.meet.place, S.meet.date && new Date(S.meet.date).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })].filter(Boolean).join(' · '))}</p>${pr}</section>`);
 }
 // "Proponi orari": divide gli atleti in sessioni e gruppi e propone gli orari, con la logica delle nomination
@@ -1357,6 +1377,10 @@ const pzNew = () => { const r = pzGroups(PZ_P); return { plan: r.ss.map(gs => ({
 const pzCats = gs => { const eqs = new Set(S.lifters.map(l => l.eq === 'E' ? 'E' : 'C')), m = new Map(); gs.forEach(l => { const k = `${eqs.size > 1 ? (l.eq === 'E' ? 'Eq. ' : 'Cl. ') : ''}${l.sex === 'F' ? 'F' : 'M'} ${l.wc}`; m.set(k, (m.get(k) || 0) + 1); }); return [...m.keys()].join(' + '); };
 function pzModal() {
   if (!pz) return '';
+  if (pz.empty) return `<div class="modal noprint" role="dialog" aria-modal="true" aria-label="Proponi orari"><div class="modal-c pz pz-empty"><div class="modal-h"><h3>Proponi orari</h3></div>
+  <p>Non ci sono ancora atleti in questa gara: senza atleti e categorie di peso non si possono preparare sessioni, gruppi e orari.</p>
+  <p class="note">Importa le nomination in Atleti, oppure prova la funzione con 72 atleti di esempio generati a caso (finti: si tolgono poi da Impostazioni, Svuota gara).</p>
+  <div class="modal-f"><button class="ap-btn sm" data-act="pzclose">Chiudi</button><button class="ap-btn sm" data-act="pzsample">Genera atleti di esempio</button><button class="ap-btn sm blue" data-act="pzatleti">Vai ad Atleti</button></div></div></div>`;
   const { out, warns } = pzTimes(PZ_P, pz.plan), started = S.lifters.some(l => evs().some(L => (l[L] || []).some(a => a.r != null)));
   const days = [...new Set(out.map(s => s.day))].sort((a, b) => a - b), maxD = Math.max(0, ...days) + 1;
   const dlab = (d, long) => { const s = out.find(x => x.day === d), dt = new Date(((s && s.date) || S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00'); if (!s) dt.setDate(new Date((S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00').getDate() + d); return dt.toLocaleDateString('it-IT', long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' }); };
