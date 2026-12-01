@@ -1222,40 +1222,14 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .r-gara .st-grid .st-clk{align-self:center}
 .ovt-k{display:block;width:100%;box-sizing:border-box;padding:18px 16px 0;text-align:center;justify-self:stretch;align-self:center;font-size:17px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#f2c230;margin:0}
 
-/* ===== tabellone ===== */
-.tbz{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:2vh;padding:2.4vh 3vw 2.4vh;font-family:var(--f);color:#f4f3ef;background:#0b0c0e;position:relative;box-sizing:border-box}
-.tbz .banner{position:absolute;left:0;right:0;top:0;z-index:5;text-align:center;font-size:min(2.6vw,4.4vh);padding:1vh}
-.tbz-h{display:flex;justify-content:space-between;gap:2vw;font-size:min(1.5vw,2.6vh);font-weight:700;color:#8d9095;text-transform:uppercase;letter-spacing:.06em}
-.tbz-top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3vw;min-width:0}
-.tbz-who{min-width:0;display:grid;gap:1vh}
-.tbz-nm{font-size:min(6vw,10.5vh);font-weight:800;line-height:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbz-team{font-size:min(2.2vw,3.8vh);font-weight:600;color:#c9cbcf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbz-tags{display:flex;flex-wrap:wrap;gap:.8vw;margin-top:.4vh}
-.tbz-tags span{font-size:min(1.6vw,2.8vh);font-weight:600;color:#e4e3df;background:#1b1d20;border:1px solid #2c2f33;border-radius:999px;padding:.35em .9em;white-space:nowrap}
-.tbz-tags b{font-weight:800}
-.tbz-kg{display:grid;justify-items:end;line-height:.9;text-align:right}
-.tbz-kg div{display:flex;align-items:baseline;gap:.4vw}
-.tbz-kg b{font-size:min(13vw,22vh);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.tbz-kg small{font-size:min(3.4vw,5.6vh);font-weight:700;color:#a9acb1}
-.tbz-kg>span{margin-top:.8vh;font-size:min(2.2vw,3.8vh);font-weight:800;color:#ff5d61}
-.tbz-mid{min-height:0;display:flex;align-items:center;justify-content:center}
-.tbz-mid svg{height:100%;max-height:30vh;width:auto;max-width:90vw;display:block}
-.tbz-mid .tbx-hold{grid-column:auto;width:min(70vw,900px)}
-.tbz-none{font-size:min(2vw,3.4vh);color:#a9acb1}
-.tbz-low{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:5vw}
-.tbz-clk{font-size:min(9vw,15vh);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;min-width:3.2ch;text-align:center}
-.tbz-clk.run{color:#ff5d61}
-.tbz-lts{display:flex;gap:3vw}
-.tbz-lts .tbx-lt{gap:1.2vh}
-.tbz-lts .tbx-c{height:min(19vh,11vw)}
-.tbz-lts .tbx-card{width:min(10vw,17vh);height:min(1.4vh,.9vw)}
-.tbz-next{display:flex;align-items:center;gap:1.4vw;border-top:1px solid #23262a;padding-top:1.6vh;font-size:min(1.6vw,2.8vh);color:#c9cbcf;white-space:nowrap;overflow:hidden}
-.tbz-nk{font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ff5d61}
-.tbz-next b{color:#f4f3ef;font-weight:700}
-.tbz-nw{font-weight:700;font-variant-numeric:tabular-nums}
-.tbz-pg{display:flex;gap:1vw;color:#e4e3df}
-.tbz-lts .tbx-card{border-width:2px}
-.tbz-lts .tbx-card:not(.r):not(.b):not(.y){border-color:transparent}
+/* tabellone: nessuna sovrapposizione tra atleta, bilanciere e chili */
+.tbx-top{grid-template-columns:minmax(0,1fr) auto auto;gap:3vw}
+.tbx-who{min-width:0;overflow:hidden}
+.tbx-next{width:auto;max-width:100%;flex-wrap:wrap;row-gap:.4vh;box-sizing:border-box}
+.tbx-bar{justify-content:center;min-width:0}
+.tbx-bar svg{max-width:34vw}
+.tbx-w{white-space:nowrap}
+.tbx-card:not(.r):not(.b):not(.y){border-color:transparent}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
