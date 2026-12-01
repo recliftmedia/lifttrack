@@ -682,15 +682,17 @@ function gArrow(tab) {
 addEventListener('resize', () => { const a = document.getElementById('gd-arrow'); if (a && a._tab) gArrow(a._tab); });
 document.addEventListener('scroll', e => { const a = document.getElementById('gd-arrow'); if (a && a._tab && e.target && e.target.closest && e.target.closest('.tabs')) gArrow(a._tab); }, true);
 // freccia che indica la casella da cui continuare (segue lo scorrimento della pagina)
+let gPointEl = null;
 function gPoint(el, txt) {
   let a = document.getElementById('gd-point');
-  if (!el) { if (a) a.remove(); return; }
+  if (!el) { if (a) a.remove(); gPointEl = null; return; }
   if (!a) { a = document.createElement('div'); a.id = 'gd-point'; a.className = 'noprint'; a.setAttribute('aria-hidden', 'true'); document.body.appendChild(a); }
-  a.innerHTML = `<span>${esc(txt)}</span><svg viewBox="0 0 34 24" width="34" height="24"><path d="M3 12h28M22 3l9 9-9 9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  a._el = el; gPointPlace();
+  a.textContent = txt; a._el = el; gPointPlace();
 }
-function gPointPlace() { const a = document.getElementById('gd-point'); if (!a || !a._el) return; if (!a._el.isConnected) { a.remove(); return; } const r = a._el.getBoundingClientRect(), top = r.top + r.height / 2, hd = (document.querySelector('header.top') || {}).offsetHeight || 46;
-  a.style.top = top + 'px'; a.style.left = r.left + 'px'; a.style.visibility = top < hd + 120 || top > innerHeight - 10 ? 'hidden' : 'visible'; }
+function gPointPlace() { const a = document.getElementById('gd-point'); if (!a || !a._el) return; if (!a._el.isConnected) { a.remove(); return; } const r = a._el.getBoundingClientRect(), hd = (document.querySelector('header.top') || {}).offsetHeight || 46;
+  a.style.top = (r.bottom + 8) + 'px'; a.style.left = Math.max(8, r.left + 4) + 'px';
+  a.style.visibility = r.top < hd + 120 || r.bottom > innerHeight - 40 || (gPointEl && document.activeElement === gPointEl) ? 'hidden' : 'visible'; }
+document.addEventListener('focusin', gPointPlace); document.addEventListener('focusout', () => setTimeout(gPointPlace, 0));
 addEventListener('scroll', gPointPlace, true); addEventListener('resize', gPointPlace);
 function guideAfter() {
   const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); gPoint(null); return; }
@@ -707,7 +709,7 @@ function guideAfter() {
   // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
   const sel = typeof st.hl === 'function' ? null : Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) && !st.keep ? null : st.hl);
   const e = typeof st.hl === 'function' ? st.hl() : sel && document.querySelector(sel);
-  if (e) { const box = e.closest('td') || e; box.classList.add('gd-hl'); if (st.ph && e.tagName === 'INPUT' && !e.value) { e.placeholder = '✎ ' + st.ph; box.classList.add('gd-ph'); } }
+  if (e) { const box = e.closest('td') || e; box.classList.add('gd-hl'); if (st.ph && e.tagName === 'INPUT' && !e.value) { gPoint(box, st.ph); gPointEl = e; } }
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
