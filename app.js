@@ -649,7 +649,7 @@ function guidePanel() {
   <h3>${esc(st.t)}${done ? '<i class="gd-ok">Fatto</i>' : ''}</h3><p>${esc(st.d)}</p>
   ${here ? '' : `<button class="gd-go" data-act="gdgo" data-v="${i}">Vai a ${esc(({ impostazioni: 'Impostazioni', atleti: 'Atleti', programma: 'Timetable', staff: 'Staff', giudici: 'Giudici', stampe: 'Stampe', schermi: 'Schermi', gara: 'Gara' })[st.v])}</button>`}
   <div class="gd-dots">${dots}</div>
-  <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary" data-act="gdgo" data-v="${i + 1}">${done ? 'Avanti' : 'Salta e vai avanti'}</button>`}</div></aside>`;
+  <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary" data-act="gdgo" data-v="${i + 1}">${done ? 'Avanti' : 'Salta'}</button>`}</div></aside>`;
 }
 function guideAfter() {
   const g = gGet(); if (!g || g.end || !meet || !isBoss()) return;
