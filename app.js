@@ -561,7 +561,7 @@ const ACT = {
   orghadd: v => { const [k, n] = v.split('|'); mutate(() => setRoleTimes(k, n, a => [...a, { id: 'h' + uid(), l: '', a: '', b: '' }])); },
   orghdel: v => { const [k, n, id] = v.split('|'); mutate(() => setRoleTimes(k, n, a => a.filter(x => x.id !== id))); },
   ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
-  gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
+  gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; if (gDone(GUIDE[i], g)) g.rev = i; else delete g.rev; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
   gdmin: () => { const g = gGet() || { step: 0 }; g.min = !g.min; gSet(g); render(); },
   gdend: () => { const g = gGet() || {}; g.end = true; gSet(g); render(); toast('Guida chiusa. La riapri da Impostazioni.'); },
   gdstart: () => { gSet({ step: 0 }); nav(href(GUIDE[0].v)); },
@@ -716,13 +716,18 @@ function guideAfter() {
   const nx = GUIDE[(g.step || 0) + 1];
   gArrow(null);
   if (g.min || R.v !== st.v || !st.hl) return;
-  // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
-  const sel = typeof st.hl === 'function' ? null : Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) && !st.keep ? null : st.hl);
-  const hr = typeof st.hl === 'function' ? st.hl() : null, e = hr ? hr.el : sel && document.querySelector(sel);
-  if (e) { const box = e.closest('td') || e; box.classList.add('gd-hl'); if (hr && hr.ph) { gPoint(box, hr.ph); gPointEl = e.tagName === 'INPUT' ? e : null; } }
-  // nei passi "da vedere" (giudici, stampe, schermi, gara) il passo è fatto quando usi il pulsante indicato
-  if (e && st.ok === 'visit' && !(g.seen || {})[st.v]) { const mark = () => { const g2 = gGet() || {}; g2.seen = Object.assign({}, g2.seen, { [st.v]: 1 }); gSet(g2); setTimeout(render, 50); };
-    e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'click', mark, { once: true }); }
+  // frecce e riquadro rosso finché il passo non è fatto; spariscono quando lo fai e tornano se ci ritorni con la guida
+  // (Indietro o i trattini), così puoi ripercorrere la procedura
+  const done = gDone(st, g), rev = g.rev === g.step; if (done && !rev) return;
+  let e = null, ph = null;
+  if (typeof st.hl === 'function') { const hr = st.hl(); if (hr) { e = hr.el; ph = hr.ph; } }
+  else if (Array.isArray(st.hl)) { const it = st.hl.find(([, ok]) => !ok()) || (rev ? st.hl[0] : null); e = it && document.querySelector(it[0]); }
+  else e = document.querySelector(st.hl);
+  if (!e) return;
+  const box = e.closest('td') || e; box.classList.add('gd-hl'); if (ph) { gPoint(box, ph); gPointEl = e.tagName === 'INPUT' ? e : null; }
+  // quando usi il pulsante indicato: nei passi "da vedere" il passo diventa fatto; in ripasso le frecce si nascondono
+  const ev = e.tagName === 'SELECT' || e.tagName === 'INPUT' ? 'change' : 'click';
+  e.addEventListener(ev, () => { const g2 = gGet() || {}; if (st.ok === 'visit') g2.seen = Object.assign({}, g2.seen, { [st.v]: 1 }); if (g2.rev === g2.step) delete g2.rev; gSet(g2); setTimeout(render, 50); }, { once: true });
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
