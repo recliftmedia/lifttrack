@@ -562,10 +562,10 @@ const ACT = {
   orghdel: v => { const [k, n, id] = v.split('|'); mutate(() => setRoleTimes(k, n, a => a.filter(x => x.id !== id))); },
   ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
   gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; if (gDone(GUIDE[i], g)) g.rev = i; else delete g.rev; if (GUIDE[i].tour) g.tour = 0; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
-  gdtour: v => { const g = gGet() || {}; const n = (g.tour || 0) + (+v); if (n >= GTOUR.length) { g.tour = 0; g.seen = Object.assign({}, g.seen, { gara: 1 }); if (g.rev === g.step) delete g.rev; gSet(g); const t = document.getElementById('gd-tour'); if (t) t.remove(); render(); return; } g.tour = Math.max(0, n); gSet(g); render(); },
+  gdtour: v => { const g = gGet() || {}; const n = (g.tour || 0) + (+v); if (n >= GTOUR.length) { g.tour = 0; g.seen = Object.assign({}, g.seen, { gara: 1 }); if (g.rev === g.step) delete g.rev; if (g.redo) g.re = Object.assign({}, g.re, { [g.step]: 1 }); gSet(g); const t = document.getElementById('gd-tour'); if (t) t.remove(); render(); return; } g.tour = Math.max(0, n); gSet(g); render(); },
   gdmin: () => { const g = gGet() || { step: 0 }; g.min = !g.min; gSet(g); render(); },
   gdend: () => { const g = gGet() || {}; g.end = true; gSet(g); render(); toast('Guida chiusa. La riapri da Impostazioni.'); },
-  gdstart: () => { gSet({ step: 0 }); nav(href(GUIDE[0].v)); },
+  gdstart: () => { gSet({ step: 0, redo: true, re: {}, touch: {} }); nav(href(GUIDE[0].v)); },
   pzopen: () => { pz = S.lifters.length ? (pz && !pz.empty ? pz : pzNew()) : { empty: true }; render(); },
   pzatleti: () => { pz = null; nav(href('atleti')); },
   pzsample: () => { const ls = randLifters(72); mutate(() => { S.lifters = ls; }); pz = pzNew(); render(); toast('Inseriti ' + ls.length + ' atleti di esempio generati a caso. Li togli da Impostazioni, Svuota gara.'); },
@@ -669,7 +669,8 @@ const GUIDE = [
   { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', hl: () => { const e = document.querySelector('a.ap-btn[href$="/tabellone"]'); return e ? { el: e, ph: 'Apri il tabellone sul computer del maxischermo. Per la diretta copia in OBS i link degli overlay qui sopra' } : null; }, ok: 'visit' },
   { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata. Qui sotto ti mostro a cosa serve ogni pulsante della regia: leggi e premi OK per passare al successivo.', ok: 'visit', tour: true }
 ];
-const gDone = (st, g) => st.ok === 'visit' ? !!(g.seen || {})[st.v] : !!st.ok();
+// riaperta da Impostazioni (redo): ogni passo conta come fatto solo dopo averlo rifatto in questo giro
+const gDone = (st, g) => { const base = st.ok === 'visit' ? !!(g.seen || {})[st.v] : !!st.ok(); return base && (!g.redo || !!(g.re || {})[GUIDE.indexOf(st)]); };
 function guidePanel() {
   if (!meet || !isBoss() || !REGIA.includes(R.v)) return '';
   const g = gGet(); if (!g || g.end) return '';
@@ -755,14 +756,17 @@ function guideAfter() {
   // (Indietro o i trattini), così puoi ripercorrere la procedura
   const done = gDone(st, g), rev = g.rev === g.step; if (done && !rev) return;
   let e = null, ph = null;
-  if (typeof st.hl === 'function') { const hr = st.hl(); if (hr) { e = hr.el; ph = hr.ph; } }
-  else if (Array.isArray(st.hl)) { const it = st.hl.find(([, ok]) => !ok()) || (rev ? st.hl[0] : null); e = it && document.querySelector(it[0]); }
+  const idx = g.step || 0, tch = g.touch || {}; let itSel = null;
+  if (typeof st.hl === 'function') { const hr = st.hl(); if (hr) { e = hr.el; ph = hr.ph; } else if (g.redo && st.ok()) { g.re = Object.assign({}, g.re, { [idx]: 1 }); gSet(g); setTimeout(render, 0); return; } }
+  else if (Array.isArray(st.hl)) { const it = g.redo ? (st.hl.find(([sl, ok]) => !ok() || !tch[sl]) || null) : (st.hl.find(([, ok]) => !ok()) || (rev ? st.hl[0] : null)); itSel = it && it[0]; e = itSel && document.querySelector(itSel); }
   else e = document.querySelector(st.hl);
   if (!e) return;
   const box = e.closest('td') || e; box.classList.add('gd-hl'); if (ph) { gPoint(box, ph); gPointEl = e.tagName === 'INPUT' ? e : null; }
   // quando usi il pulsante indicato: nei passi "da vedere" il passo diventa fatto; in ripasso le frecce si nascondono
-  const ev = e.tagName === 'SELECT' || e.tagName === 'INPUT' ? 'change' : 'click';
-  e.addEventListener(ev, () => { const g2 = gGet() || {}; if (st.ok === 'visit') g2.seen = Object.assign({}, g2.seen, { [st.v]: 1 }); if (g2.rev === g2.step) delete g2.rev; gSet(g2); setTimeout(render, 50); }, { once: true });
+  const ev = e.tagName === 'INPUT' && g.redo ? 'blur' : e.tagName === 'SELECT' || e.tagName === 'INPUT' ? 'change' : 'click';
+  e.addEventListener(ev, () => { const g2 = gGet() || {}; if (st.ok === 'visit') g2.seen = Object.assign({}, g2.seen, { [st.v]: 1 }); if (g2.rev === g2.step) delete g2.rev;
+    if (g2.redo) { if (itSel) { g2.touch = Object.assign({}, g2.touch, { [itSel]: 1 }); if (st.hl.every(([sl]) => g2.touch[sl])) g2.re = Object.assign({}, g2.re, { [idx]: 1 }); } else g2.re = Object.assign({}, g2.re, { [idx]: 1 }); }
+    gSet(g2); setTimeout(render, 50); }, { once: true });
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
