@@ -1309,11 +1309,11 @@ function progAth() {
   const fx = w => { const s = String(w || ''); return s.endsWith('+') ? '+' + s.slice(0, -1) : s; };
   const days = []; ss.forEach(n => { const d = String(sessInfo(n).date || '').slice(0, 10); let day = days.find(x => x.d === d); if (!day) days.push(day = { d, ss: [] }); day.ss.push(n); });
   days.sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
-  const body = days.map(day => { let L = 0;
+  const body = days.map(day => {
     const rows = day.ss.map((n, si) => { const i = sessInfo(n), fl = flights().filter(f => flParts(f)[0] === n);
       const gs = fl.map(f => { const ls = S.lifters.filter(l => l.flight === f), sx = [...new Set(ls.map(l => l.sex === 'F' ? 'W' : 'M'))].sort((a, b) => a === 'W' ? -1 : 1);
         const cats = [...new Map(ls.slice().sort((a, b) => (a.sex === 'F' ? 0 : 1) - (b.sex === 'F' ? 0 : 1) || pzWc(a.wc) - pzWc(b.wc)).filter(l => l.wc && l.wc !== 'FC').map(l => [l.wc, fx(l.wc)])).values()];
-        return { sx: sx.join('/') || '—', cat: cats.join('/') || '—', g: String.fromCharCode(65 + L++) }; });
+        return { sx: sx.join('/') || '—', cat: cats.join('/') || '—', g: String(flParts(f)[1]) }; });
       if (!gs.length) gs.push({ sx: '—', cat: '—', g: '—' });
       const one = gs.every(g => g.sx === gs[0].sx), R = gs.length;
       return gs.map((g, j) => { const catSpan = j && gs[j - 1].cat === g.cat ? '' : (() => { let k = j; while (k + 1 < R && gs[k + 1].cat === g.cat) k++; return `<td class="c" rowspan="${k - j + 1}">${esc(g.cat)}</td>`; })();
