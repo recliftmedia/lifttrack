@@ -1835,6 +1835,8 @@ document.addEventListener('input', e => {
     if (nx) { nx.focus(); nx.select(); }
   }
 }, true);
+// data scelta dal calendario: salvala subito (alcuni browser mandano "change" solo quando si esce dal campo)
+document.addEventListener('input', e => { const t = e.target, d = t.dataset || {}; if (t.type === 'date' && d.m && /^\d{4}-\d{2}-\d{2}$/.test(t.value) && t.value !== (S.meet[d.m] || '')) mutate(() => { S.meet[d.m] = t.value; }); });
 document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.af === 'q') { af.q = e.target.value; render(); } else if (d.cf === 'q') { cf.q = e.target.value; render(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault();
