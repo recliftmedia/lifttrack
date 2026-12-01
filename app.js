@@ -684,6 +684,9 @@ document.addEventListener('scroll', e => { const a = document.getElementById('gd
 function guideAfter() {
   const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); return; }
   const st = GUIDE[g.step || 0]; if (!st) { gArrow(null); return; }
+  // la guida segue la schermata in cui vai: se apri una scheda di un altro passo, la guida passa a quel passo
+  // (il primo ancora da finire su quella scheda, altrimenti il primo)
+  if (R.v !== st.v && !g.min) { const js = GUIDE.map((x, j) => x.v === R.v ? j : -1).filter(j => j >= 0); if (js.length) { const j = js.find(j => !gDone(GUIDE[j], g)) ?? js[0]; if (j !== g.step) { g.step = j; gSet(g); setTimeout(render, 0); return; } } }
   if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
   document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab'));
   // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
