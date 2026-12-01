@@ -1449,6 +1449,16 @@ body:has(.modal) #gd-point{display:none}
   .pga-h1{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pga-h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pga-pr .pga-t{font-size:10pt}.pga-pr .pga-d{font-size:10.5pt}
 }
+
+/* programma gara: più aria tra righe e scritte */
+.pga{line-height:1.4}
+.pga-h1{padding:12px 14px!important;font-size:16px!important;letter-spacing:.05em}
+.pga-h2{padding:8px 14px!important;margin-bottom:26px!important;font-size:13px!important}
+.pga-d{margin:30px 0 10px!important;font-size:14px!important}
+.pga-t thead th{padding:8px 10px!important;letter-spacing:.03em}
+.pga-t td{padding:10px 10px!important;line-height:1.35}
+.pga-s small{margin-top:3px}
+@media print{.pga-pr .pga-t{font-size:10.5pt!important}.pga-pr .pga-t td{padding:7pt 8pt!important}.pga-pr .pga-t thead th{padding:6pt 8pt!important}.pga-pr .pga-d{margin:20pt 0 6pt!important;font-size:11pt!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
