@@ -1125,6 +1125,28 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 @keyframes metxtin{from{color:#fff}to{color:#111213}}
 @keyframes mevout{from{opacity:1}to{opacity:0}}
 @keyframes mevin{0%,40%{opacity:0}to{opacity:1}}
+
+/* selezione multipla in Atleti */
+.selw{display:flex;align-items:center;gap:8px;min-width:0}
+.selw>input[type=text],.selw>input:not([type]){flex:1;min-width:0}
+.rowsel{flex:none;width:16px;height:16px;margin:0;cursor:pointer;accent-color:#0a84ff}
+.at tr.picked td{background:color-mix(in srgb,#0a84ff 9%,var(--bg,#fff))}
+.selbar{position:sticky;top:52px;z-index:30;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:9px 14px;border-radius:10px;background:#0a84ff;color:#fff;box-shadow:0 6px 20px rgba(10,132,255,.25)}
+.selbar b{margin-right:auto;font-size:14px}
+.selbar button{min-height:32px;background:#fff;color:#0a84ff;border:0;font-weight:700}
+.selbar button:not(.primary){background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+.bko{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.bko span{display:grid;gap:2px}.bko small{color:var(--mute);font-size:12px}
+.bko .ap-btn:disabled{opacity:.35;cursor:default}
+/* stampe: anteprima più piccola, si vede la pagina intera */
+@media screen{.pdoc{zoom:.58;max-width:1240px}}
+@page land{size:A4 landscape;margin:8mm}
+.pt.ctlp{font-size:11.5px}.pt.ctlp small{color:#555;font-size:10px}
+.pt.ctlp tr.tall td{height:38px}
+@media print{.psec.land{page:land}}
+.at .selw input.rowsel,.sheet .at .selw input.rowsel{flex:none!important;width:16px!important;height:16px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0 0 0 6px!important;border:0!important;box-shadow:none!important}
+.at td.sl .selw>input:not(.rowsel){flex:1 1 auto;min-width:0!important;width:auto!important}
+.at th.sl .selw{font-weight:inherit}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
