@@ -543,6 +543,10 @@ const ACT = {
   orghadd: v => { const [k, n] = v.split('|'); mutate(() => setRoleTimes(k, n, a => [...a, { id: 'h' + uid(), l: '', a: '', b: '' }])); },
   orghdel: v => { const [k, n, id] = v.split('|'); mutate(() => setRoleTimes(k, n, a => a.filter(x => x.id !== id))); },
   ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
+  gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
+  gdmin: () => { const g = gGet() || { step: 0 }; g.min = !g.min; gSet(g); render(); },
+  gdend: () => { const g = gGet() || {}; g.end = true; gSet(g); render(); toast('Guida chiusa. La riapri da Impostazioni.'); },
+  gdstart: () => { gSet({ step: 0 }); nav(href(GUIDE[0].v)); },
   pzopen: () => { pz = pz || pzNew(); render(); },
   pzreset: () => { pz = pzNew(); render(); },
   pzclose: () => { pz = null; render(); },
@@ -616,12 +620,50 @@ function banner() { if (S.hold && !showOn()) return '<div class="banner hold">Ca
 const backLink = () => '';
 
 /* ---------- schermate ---------- */
+/* ---------- guida alla preparazione della gara ----------
+   Dopo "Crea gara" il direttore di gara viene accompagnato un passo alla volta, nell'ordine in cui si prepara una gara:
+   dati, atleti, sessioni e orari, cartellini, staff, giudici, stampe, schermi, gara. Lo stato è salvato su questo dispositivo. */
+const GKEY = () => 'rm-guide-' + (meet ? meet.slug : '');
+const gGet = () => { try { return JSON.parse(localStorage.getItem(GKEY()) || 'null'); } catch { return null; } };
+const gSet = g => { try { if (g) localStorage.setItem(GKEY(), JSON.stringify(g)); else localStorage.removeItem(GKEY()); } catch {} };
+const gSessOk = () => { const ss = orgSess(); return ss.length > 0 && S.lifters.length > 0 && ss.every(n => { const i = sessInfo(n); return i.date && i.start; }); };
+const GUIDE = [
+  { v: 'impostazioni', t: 'Dati della gara', d: 'Scrivi la data e il luogo e scegli la specialità: powerlifting completo, solo panca o solo stacco. Il nome l’hai già scelto.', ok: () => !!(S.meet.date && S.meet.place), hl: '#m-date' },
+  { v: 'atleti', t: 'Atleti iscritti', d: 'Importa le nomination con il pulsante Importa (LiftingCast, OpenPowerlifting, foglio IPF o Excel) oppure aggiungi gli atleti uno a uno. Controlla sesso, categoria di peso e divisione.', ok: () => S.lifters.length > 0, hl: '[data-act=impopen], .imp-f' },
+  { v: 'programma', t: 'Sessioni, gruppi e orari', d: 'Premi Proponi orari: RecMeet divide gli atleti in sessioni e gruppi e prepara la timetable con pesate e alzate. Sposta i gruppi o cambia gli orari se serve, poi premi Applica.', ok: gSessOk, hl: '[data-act=pzopen]' },
+  { v: 'atleti', t: 'Sorteggio dei cartellini', d: 'Il numero di cartellino decide l’ordine di pesata e, a parità di peso, l’ordine di alzata (regolamento IPF). Premi Sorteggia cartellini: ogni atleta riceve un numero diverso.', ok: () => S.lifters.length > 0 && S.lifters.every(l => l.lot != null && l.lot !== ''), hl: '[data-act=lotdraw]' },
+  { v: 'staff', t: 'Staff', d: 'Assegna le persone ai ruoli di ogni sessione: speaker, segreteria, cronometrista, spotter e caricatori. Gli orari dei ruoli si prendono dalla timetable.', ok: () => Object.values(orgOf().c || {}).some(v => v && String(v).trim()), hl: '.org-t tbody input[data-org]' },
+  { v: 'giudici', t: 'Giudici', d: 'Scegli il PIN e manda ai tre arbitri il link della loro postazione: votano dal telefono e le luci arrivano subito su tabellone e regia.', ok: 'visit' },
+  { v: 'stampe', t: 'Stampe', d: 'Stampa quello che serve il giorno della gara: nomination e gruppi, fogli di pesata, controllo attrezzatura, giuria e cartellini.', ok: 'visit' },
+  { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', ok: 'visit' },
+  { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata, poi qui scegli il gruppo e premi Avvia. Valida (G) e Nulla (N) registrano le decisioni; Annulla torna indietro.', ok: 'visit' }
+];
+const gDone = (st, g) => st.ok === 'visit' ? !!(g.seen || {})[st.v] : !!st.ok();
+function guidePanel() {
+  if (!meet || !isBoss() || !REGIA.includes(R.v)) return '';
+  const g = gGet(); if (!g || g.end) return '';
+  const i = Math.max(0, Math.min(GUIDE.length - 1, g.step || 0)), st = GUIDE[i], here = R.v === st.v, done = gDone(st, g), last = i === GUIDE.length - 1;
+  if (g.min) return `<button class="gd-pill noprint" data-act="gdmin" title="Riapri la guida">Guida · ${i + 1}/${GUIDE.length} · ${esc(st.t)}</button>`;
+  const dots = GUIDE.map((x, j) => `<button class="gd-dot ${j === i ? 'on' : ''} ${gDone(x, g) ? 'ok' : ''}" data-act="gdgo" data-v="${j}" title="${j + 1}. ${esc(x.t)}${gDone(x, g) ? ' · fatto' : ''}" aria-label="Passo ${j + 1}: ${esc(x.t)}"></button>`).join('');
+  return `<aside class="gd noprint" aria-label="Guida alla preparazione della gara"><div class="gd-h"><span>Passo ${i + 1} di ${GUIDE.length}</span><button class="gd-ic" data-act="gdmin" title="Riduci la guida" aria-label="Riduci la guida">–</button><button class="gd-ic" data-act="gdend" title="Chiudi la guida (la riapri da Impostazioni)" aria-label="Chiudi la guida">×</button></div>
+  <h3>${esc(st.t)}${done ? '<i class="gd-ok">Fatto</i>' : ''}</h3><p>${esc(st.d)}</p>
+  ${here ? '' : `<button class="gd-go" data-act="gdgo" data-v="${i}">Vai a ${esc(({ impostazioni: 'Impostazioni', atleti: 'Atleti', programma: 'Timetable', staff: 'Staff', giudici: 'Giudici', stampe: 'Stampe', schermi: 'Schermi', gara: 'Gara' })[st.v])}</button>`}
+  <div class="gd-dots">${dots}</div>
+  <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary" data-act="gdgo" data-v="${i + 1}">${done ? 'Avanti' : 'Salta e vai avanti'}</button>`}</div></aside>`;
+}
+function guideAfter() {
+  const g = gGet(); if (!g || g.end || !meet || !isBoss()) return;
+  const st = GUIDE[g.step || 0]; if (!st) return;
+  if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
+  document.querySelectorAll('.gd-hl').forEach(e => e.classList.remove('gd-hl'));
+  if (!g.min && R.v === st.v && st.hl && !gDone(st, g)) { const e = document.querySelector(st.hl); if (e) e.classList.add('gd-hl'); }
+}
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
   const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['giudici', 'Giudici'], ['stampe', 'Stampe'], ['programma', 'Timetable'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
-  return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${privWarn()}${inner}</main>`;
+  return topbar(`<nav class="tabs scroll" aria-label="Sezioni">${T.map(([h, t]) => `<a href="${href(h)}" class="${R.v === h ? 'on' : ''}">${t}</a>`).join('')}</nav>`) + `<main class="wrap">${privWarn()}${inner}</main>${guidePanel()}`;
 }
 const privWarn = () => isOwner() && meet && !privOK ? '<div class="warnbar">Per tenere privati data di nascita, tessera, spunte e note serve l’aggiornamento del database: esegui <b>supabase/aggiornamento-2026-11-30-privacy-pin.sql</b> in Supabase → SQL Editor, poi ricarica la pagina.</div>' : '';
 const emptyMeet = () => `<div class="card empty"><h2>Nessun atleta in gara</h2><p class="note">Aggiungi gli atleti o carica gli atleti di esempio per provare tutte le schermate.</p><div class="row" style="justify-content:center"><button class="primary" data-act="sample">Carica atleti di esempio</button><a href="${href('atleti')}"><button>Inserisci atleti</button></a></div></div>`;
@@ -1352,7 +1394,8 @@ function vImpost() {
     <div class="tpts">${teamPts().map((x, i) => `<label><span>${i + 1}°</span><input id="tp-${i}" data-tp="${i}" inputmode="decimal" value="${esc(x)}" aria-label="Punti per il ${i + 1}° posto"></label>`).join('')}</div>
     <div class="row"><button data-act="tpreset">Ripristina punteggio IPF</button><span class="note">12-9-8-7-6-5-4-3-2, poi 1 a ogni altro atleta con il totale; contano i migliori 5.</span></div></div>`;
   const staff = staffCard() ? `<div class="st-in">${staffCard()}</div>` : '';
-  const dev = row('Suggerimenti sui pulsanti', 'Vale solo per questo computer o telefono: ognuno dello staff sceglie per sé.', `<label class="sw"><input type="checkbox" id="pref-tips" data-pref="tips" ${tipsOn() ? 'checked' : ''} aria-label="Mostra i suggerimenti quando passi sopra ai pulsanti"><i></i></label>`);
+  const guide = isBoss() ? row('Guida alla preparazione', 'Ti accompagna passo passo: dati, atleti, sessioni e orari, cartellini, staff, giudici, stampe, schermi e gara.', '<button data-act="gdstart">Apri la guida</button>') : '';
+  const dev = guide + row('Suggerimenti sui pulsanti', 'Vale solo per questo computer o telefono: ognuno dello staff sceglie per sé.', `<label class="sw"><input type="checkbox" id="pref-tips" data-pref="tips" ${tipsOn() ? 'checked' : ''} aria-label="Mostra i suggerimenti quando passi sopra ai pulsanti"><i></i></label>`);
   const backup = row('Copia backup', 'Copia tutta la gara come testo, da salvare dove vuoi.', '<button data-act="exp">Copia backup</button>')
     + `<div class="srow col"><div class="srow-t"><b>Ripristina backup</b><span>Incolla un backup copiato prima e premi Ripristina: sostituisce la gara attuale.</span></div><textarea id="json" placeholder="Incolla qui il backup"></textarea><div class="row" style="margin:0"><button data-act="imp">Ripristina</button><span id="jmsg" class="note"></span></div></div>`
     + row('Atleti di esempio', 'Carica una gara finta per provare tutte le schermate.', '<button data-act="sample">Carica</button>');
@@ -1676,6 +1719,7 @@ function render() {
   $('#app').innerHTML = html;
   const scN = $('.at-scroll'); if (scN) { scN.scrollTop = scT; scN.scrollLeft = scL; }
   // titolo, filtri e barra della selezione restano fissi in alto: la tabella prende lo spazio che resta
+  guideAfter();
   const orgTop = $('.org-top'); if (orgTop) { const hd = $('header.top'), th = $('.org-t thead'); const h = (hd ? hd.offsetHeight : 46); document.documentElement.style.setProperty('--org-top', (h + orgTop.offsetHeight) + 'px'); document.documentElement.style.setProperty('--org-hd', h + 'px'); document.documentElement.style.setProperty('--org-th', (th ? th.offsetHeight : 34) + 'px'); }
   const atTop = $('.at-top'); if (atTop) { const hd = $('header.top'); document.documentElement.style.setProperty('--at-top', ((hd ? hd.offsetHeight : 46) + atTop.offsetHeight) + 'px'); }
   flipPlay(fp);
@@ -1822,7 +1866,7 @@ document.addEventListener('submit', async e => {
     if (!err && state.lifters.length) err = (await sb.from('lifters').insert(state.lifters.map(l => ({ meet_id: row.id, id: l.id, data: l })))).error;
     home.busy = false;
     if (err) { home.msg = 'Non riesco a creare la gara: ' + err.message; home.ok = false; render(); return; }
-    home.meets = null; home.msg = ''; nav('/g/' + slug);
+    home.meets = null; home.msg = ''; try { localStorage.setItem('rm-guide-' + slug, JSON.stringify({ step: 0 })); } catch {} nav('/g/' + slug + '/impostazioni');
   } else if (f.id === 'f-pin') {
     const pin = $('#pin').value.trim();
     let res, { data, error } = await sb.rpc('claim_seat', { p_meet: meet.id, p_pin: pin, p_seat: R.seat, p_dev: DEV });
