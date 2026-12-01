@@ -1256,6 +1256,10 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .top-back{display:inline-flex;align-items:center;gap:4px;padding:4px 10px 4px 7px;margin-right:2px;border:1px solid rgba(255,255,255,.22);border-radius:9px;color:var(--chalk);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
 .top-back:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
 @media print{.top-back{display:none}}
+
+/* elenchi a discesa: stessa freccia ovunque, centrata in altezza e staccata dal bordo */
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:10px 10px;padding-right:26px}
+.at select:not([multiple]):not([size]){padding-right:20px;background-position:right 5px center}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
