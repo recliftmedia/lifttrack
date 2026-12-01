@@ -1292,6 +1292,8 @@ select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;backg
 .org-th>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .org-cp{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;min-height:26px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
 .org-cp:hover{border-color:var(--line);background:var(--card);color:var(--ink,#111)}
+
+.org-th>span small{display:block;font-size:11.5px;font-weight:500;color:var(--mute);text-transform:none;letter-spacing:0;margin-top:1px;white-space:normal;line-height:1.25}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
