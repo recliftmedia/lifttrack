@@ -1191,7 +1191,7 @@ function vProg() {
 // 14 atleti (IPF: obbligatori da 15), le categorie piccole si uniscono a quella vicina, pesata da 2 ore a 30 minuti prima
 let pz = null;
 const PZ_T = ['09:00', '14:30', '19:00'];
-const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 2, t: PZ_T.slice(), max: 12, min: 10, gps: 3, sec: 55, order: 'FM', sep: false });
+const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 2, t: PZ_T.slice(), max: 12, min: 10, gps: 2, sec: 55, order: 'FM', sep: false });
 const pzTot = l => evs().reduce((s, L) => s + (+((l[L] || [])[0] || {}).w || 0), 0);
 const pzWc = w => { const s = String(w || ''); return parseFloat(s) + (s.endsWith('+') ? 0.5 : 0); };
 const pzSlot = t => { const h = hm(t); return h == null ? '' : h < 720 ? 'Mattina' : h < 1080 ? 'Pomeriggio' : 'Sera'; };
