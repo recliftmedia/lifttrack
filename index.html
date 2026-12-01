@@ -1147,6 +1147,45 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .at .selw input.rowsel,.sheet .at .selw input.rowsel{flex:none!important;width:16px!important;height:16px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0 0 0 6px!important;border:0!important;box-shadow:none!important}
 .at td.sl .selw>input:not(.rowsel){flex:1 1 auto;min-width:0!important;width:auto!important}
 .at th.sl .selw{font-weight:inherit}
+
+/* speaker in Gara: tre righe piccole sotto i comandi */
+.r-gara .st-grid{grid-template-areas:"who kg bar clk" "ctl ctl bar clk" "spk spk bar clk"}
+.spk-mini{grid-area:spk;display:grid;gap:2px;font-size:12.5px;line-height:1.35;color:#a9acb1}
+.spk-mini div{display:grid;grid-template-columns:74px minmax(0,auto) auto auto;gap:8px;align-items:baseline;justify-content:start}
+.spk-mini span{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7d8086}
+.spk-mini b{color:#f4f3ef;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spk-mini em{font-style:normal;font-weight:700;color:#f4f3ef;font-variant-numeric:tabular-nums}
+.spk-mini div:first-child span{color:#f0473c}
+/* icona annulla */
+.ic-undo{display:inline-block;vertical-align:-2px;margin-right:6px;flex:none}
+/* barra della selezione: pulsanti a sinistra, colori del marchio */
+.selbar{background:#111213;color:#f4f3ef;box-shadow:0 6px 20px rgba(0,0,0,.18);justify-content:flex-start}
+.selbar b{margin:0 0 0 6px;font-size:13.5px;color:#c9cbcf;font-weight:600}
+.selbar button.primary{background:#d7262b;color:#fff;border:0}
+.selbar button.primary:hover{background:#e5332a}
+.selbar button.sb-x{background:transparent;color:#f4f3ef;border:1px solid #3a3d41}
+.at tr.picked td{background:color-mix(in srgb,#d7262b 7%,var(--bg,#fff))}
+.rowsel{accent-color:#d7262b}
+/* filtri di Atleti: tutti alti uguali, freccia allineata */
+.afbar>button,.afbar input[type=search],.afbar select,.af-end button{height:34px;min-height:34px;box-sizing:border-box}
+.afbar select,.sheet td>select,.sel-ch{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23777' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:10px}
+.afbar select{padding:0 28px 0 10px;min-width:96px;width:auto}
+.sheet td>select{padding:0 20px 0 6px!important;background-position:right 5px center}
+.afbar label select{display:block}
+/* timetable: dati della sessione */
+.tt-sess{display:flex;flex-wrap:wrap;gap:12px;align-items:start;margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.tt-sess label{display:grid;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.tt-sess input,.tt-sess select{min-height:34px;min-width:150px}
+.tt-sess select{width:210px;max-width:210px;padding:0 28px 0 10px;appearance:none;-webkit-appearance:none;background:var(--bg,#fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23777' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center/10px}
+.tt-sess input[data-ps$='|name']{width:180px}
+.tt-sess small{font-weight:500;font-size:11.5px}
+.pset2{align-items:center;gap:14px;margin:0 0 6px}
+/* staff: caselle dei nomi riconoscibili */
+.org-t td>input[data-org]{border:1px dashed color-mix(in srgb,var(--mute) 55%,transparent)!important;border-radius:6px!important;background:var(--bg,#fff)!important;min-height:30px;height:30px;padding:0 8px!important;margin:2px 0}
+.org-t td>input[data-org]:placeholder-shown{background:color-mix(in srgb,#d7262b 3%,var(--bg,#fff))!important}
+.org-t td>input[data-org]:not(:placeholder-shown){border-style:solid!important;border-color:var(--line)!important;font-weight:600}
+.org-t td>input[data-org]:focus{border:1.5px solid #d7262b!important;outline:0}
+.org-t td>input[data-org]::placeholder{color:#9a9da2;font-style:italic}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
