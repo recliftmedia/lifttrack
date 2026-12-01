@@ -418,6 +418,16 @@ function checkVotes() {
 }
 
 /* ---------- azioni ---------- */
+function compTime(c, L) {
+  if (S.ret || S.meet.compOff) return;
+  const F = c.l.flight || '1-1', q = queue(L, F);
+  if (q.some(x => x.n === c.n) || !q.some(x => x.n === c.n + 1)) return; // il giro non è finito, o era l'ultimo
+  const n = S.lifters.filter(l => !l.absent && (l.flight || '1-1') === F && l[L].some(a => a.w != null)).length;
+  if (n >= 6 || n < 1) return;
+  const m = n >= 5 ? 1 : n === 4 ? 2 : 3, r = m * 60000;
+  S.brk = Object.assign(brk(), { on: true, run: true, end: Date.now() + r, dur: r, label: `Tempo di compensazione · ${n} ${n === 1 ? 'atleta' : 'atleti'} nel gruppo`, comp: true, lab0: brk().comp ? brk().lab0 : brk().label });
+  setTimeout(() => toast(`Fine del ${c.n + 1}° giro con ${n} ${n === 1 ? 'atleta' : 'atleti'}: parte il tempo di compensazione di ${m} minut${m === 1 ? 'o' : 'i'} (regolamento IPF).`), 0);
+}
 function decide(good, lights) {
   const c = queue()[0]; if (!c || c.w == null) return;
   const L = S.cur.lift;
@@ -430,6 +440,9 @@ function decide(good, lights) {
     S.show = { k: key(l, L, c.n), id: l.id, L, n: c.n, w: c.w, good, lights: lights || [0, 1, 2].map(() => ({ v: good ? 1 : 0, c: null })), t: Date.now() };
     S.clock = { run: false, end: 0, rem: 60000 };
     delete S.cur.pin;
+    // tempo di compensazione IPF (6.1): se il gruppo ha meno di 6 atleti, a fine giro si aspetta
+    // 1 minuto con 5 atleti, 2 con 4, 3 con 3 o meno (al massimo 3 minuti per giro)
+    compTime(c, L);
     // dopo un richiamo fuori ordine si torna al gruppo di prima
     if (S.ret) { S.cur = S.ret; delete S.ret; }
     autoNext();
@@ -502,7 +515,8 @@ const ACT = {
   bulkclose: () => { bulkOpen = false; render(); },
   selnone: () => { selIds.clear(); bulkOpen = false; render(); },
   bulkset: v => { const [t, d, on] = v.split(':').join('|').split('|'), k = t + ':' + d; mutate(() => { for (const id of selIds) { const l = findL(id); if (!l) continue; const a = new Set(l.awx || []); if (+on) { if (!(t === 'w' && l.div === d)) a.add(k); } else a.delete(k); l.awx = [...a]; } }); },
-  impopen: v => { impOpen = v; render(); },
+  impopen: () => { impOpen = true; render(); },
+  impfmt: v => { impFmt = v; lcData = null; impMsg = ''; render(); },
   impclose: () => { impOpen = null; impMsg = ''; render(); },
   // sorteggio dei cartellini: numeri da 1 al numero di atleti, mescolati a caso, uno diverso per ciascuno
   lotdraw: () => { if (arm !== 'lotdraw') { arm = 'lotdraw'; render(); return; } arm = null; const n = S.lifters.length, nums = Array.from({ length: n }, (_, i) => i + 1); for (let i = n - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [nums[i], nums[k]] = [nums[k], nums[i]]; } mutate(() => { S.lifters.forEach((l, i) => { l.lot = nums[i]; }); }); toast(`Cartellini sorteggiati: da 1 a ${n}, uno diverso per ogni atleta. Annulla li rimette come prima.`); },
@@ -512,7 +526,7 @@ const ACT = {
   clkedit: () => { clkEdit = true; render(); const i = $('#clk-in'); if (i) { i.focus(); i.select(); } },
   bstart: () => mutate(() => { const b = brk(); const r = b.rem || 600000; S.brk = Object.assign(b, { on: true, run: true, end: Date.now() + r, dur: r }); }),
   btoggle: () => mutate(() => { const b = brk(); S.brk = b.run ? Object.assign(b, { run: false, rem: brkMs(), end: 0 }) : Object.assign(b, { run: true, end: Date.now() + brkMs() }); }),
-  bend: () => mutate(() => { S.brk = Object.assign(brk(), { on: false, run: false, end: 0 }); }),
+  bend: () => mutate(() => { const b = brk(); S.brk = Object.assign(b, { on: false, run: false, end: 0 }, b.comp ? { comp: false, label: b.lab0 || 'Pausa' } : {}); }),
   bpreset: v => mutate(() => { const b = brk(), r = +v * 60000; S.brk = b.on && b.run ? Object.assign(b, { end: Date.now() + r, dur: r }) : Object.assign(b, { rem: r, dur: r }); }),
   badj: v => mutate(() => { const b = brk(), r = Math.max(0, brkMs() + (+v) * 60000); S.brk = b.run ? Object.assign(b, { end: Date.now() + r, dur: Math.max(b.dur || 0, r) }) : Object.assign(b, { rem: r, dur: Math.max(b.dur || 0, r) }); }),
   tpreset: () => mutate(() => { S.meet.teamPts = DEF_PTS.slice(); S.meet.teamRest = 1; S.meet.teamMax = 5; }),
@@ -746,8 +760,14 @@ function lcDiv(s) {
   const t = String(s || '').toLowerCase();
   if (/sub[\s-]?junior/.test(t)) return 'Sub-Junior';
   if (/junior/.test(t)) return 'Junior';
-  const m = t.match(/master\s*([1-4])|\bm([1-4])\b/); if (m) return 'Master ' + (m[1] || m[2]);
+  const m = t.match(/masters?\s*([1-4])|\bm([1-4])\b/); if (m) return 'Master ' + (m[1] || m[2]);
   if (/open|assolut|senior/.test(t)) return 'Open';
+  // sigle usate nei fogli IPF e OpenPowerlifting
+  const c = t.replace(/^(men|women|male|female|uomini|donne|[mf])[\s_-]+/, '').trim();
+  if (/^(sj|subjr|sub)$/.test(c)) return 'Sub-Junior';
+  if (/^(j|jr|jun)$/.test(c)) return 'Junior';
+  const k = c.match(/^m([1-4])$|^mi{1,3}v?$/); if (k) return 'Master ' + (k[1] || ({ mi: 1, mii: 2, miii: 3, miv: 4 })[c]);
+  if (/^(o|op|sr|sen)$/.test(c)) return 'Open';
   return null;
 }
 // "DI CESARE Michele" → "Michele Di Cesare": le parole tutte maiuscole in testa sono il cognome
@@ -776,31 +796,44 @@ document.addEventListener('dragleave', e => { const z = e.target.closest && e.ta
 document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#det-lc'); if (!z) return; e.preventDefault(); z.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) lcLoad(f); });
 // cognome = parole tutte maiuscole in testa ("DI CESARE Michele" → "Di Cesare")
 function lcSur(n) { const w = String(n || '').trim().split(/\s+/).filter(Boolean); let k = 0; while (k < w.length - 1 && w[k] === w[k].toUpperCase() && /[A-ZÀ-Ý]/.test(w[k])) k++; return k ? lcName(n).split(' ').slice(w.length - k).join(' ') : ''; }
+// lettura dei file di atleti: LiftingCast (export atleti o risultati), OpenPowerlifting (formato OPL) e foglio risultati IPF.
+// Riconosce da solo la riga delle intestazioni (l'OPL ha delle righe prima) e si ferma alla parte degli arbitri del foglio IPF.
+const IMP_FMT = { lc: 'LiftingCast', opl: 'OpenPowerlifting', ipf: 'IPF Standard' };
+const W_ONLY = ['43', '47', '52', '57', '63', '69', '76', '84', '84+'], M_ONLY = ['53', '59', '66', '74', '83', '93', '105', '120', '120+'];
 function fromLiftingCast(text) {
-  const rows = parseCSV(text.replace(/^\uFEFF/, ''));
-  if (!rows.length) throw new Error('il file è vuoto');
-  // intestazioni confrontate senza maiuscole, spazi e simboli; accetta anche i nomi italiani più comuni
+  const all = parseCSV(text.replace(/^﻿/, ''));
+  if (!all.length) throw new Error('il file è vuoto');
   const nk = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-  const ALIAS = { name: ['name', 'nome', 'nomeecognome', 'atleta', 'lifter'], team: ['team', 'squadra', 'societa', 'club'], lot: ['lot', 'lotto', 'cartellino', 'lotnumber'], session: ['session', 'sessione'], flight: ['flight', 'gruppo'], birthDate: ['birthdate', 'datadinascita', 'nascita'], gender: ['gender', 'sex', 'sesso'], rawOrEquipped: ['raworequipped', 'equipment', 'equipaggiamento'], division: ['division', 'divisione'], declaredAwardsWeightClass: ['declaredawardsweightclass', 'weightclass', 'awardsweightclass', 'categoria', 'categoriadipeso', 'classedipeso'], bodyWeight: ['bodyweight', 'bw', 'pesocorporeo', 'peso'], squatRackHeight: ['squatrackheight', 'racksquat', 'racksq'], memberNumber: ['membernumber', 'tessera', 'numerotessera', 'member'], benchRackHeight: ['benchrackheight', 'rackpanca', 'rackpa'], squat1: ['squat1', 'squat', 'primosquat'], bench1: ['bench1', 'bench', 'panca', 'primapanca'], dead1: ['dead1', 'deadlift1', 'deadlift', 'stacco', 'primostacco'] };
-  const h = rows[0].map(nk), ix = k => { for (const a of ALIAS[k] || [nk(k)]) { const i = h.indexOf(a); if (i >= 0) return i; } return -1; };
-  if (ix('name') < 0) throw new Error('non trovo la colonna con il nome degli atleti. Colonne nel file: ' + rows[0].slice(0, 8).map(x => '“' + String(x).trim() + '”').join(', ') + (rows[0].length > 8 ? '…' : ''));
+  const ALIAS = { name: ['name', 'nome', 'nomeecognome', 'atleta', 'lifter'], team: ['team', 'squadra', 'societa', 'club'], lot: ['lot', 'lotto', 'cartellino', 'lotnumber'], session: ['session', 'sessione'], flight: ['flight', 'gruppo'], birthDate: ['birthdate', 'dob', 'datadinascita', 'nascita'], gender: ['gender', 'sex', 'sesso'], rawOrEquipped: ['raworequipped', 'rawequipped', 'equipment', 'equipaggiamento'], division: ['division', 'awardsdivision', 'div', 'divisione'], declaredAwardsWeightClass: ['declaredawardsweightclass', 'weightclass', 'weightclasskg', 'ipfwtcls', 'awardsweightclass', 'categoria', 'categoriadipeso', 'classedipeso'], bodyWeight: ['bodyweight', 'bodyweightkg', 'bwtkg', 'bw', 'pesocorporeo', 'peso'], squatRackHeight: ['squatrackheight', 'racksquat', 'racksq'], benchRackHeight: ['benchrackheight', 'rackpanca', 'rackpa'], memberNumber: ['membernumber', 'member', 'memberid', 'tessera', 'numerotessera'],
+    squat1: ['squat1', 'squat1kg', 'squat', 'primosquat'], squat2: ['squat2', 'squat2kg'], squat3: ['squat3', 'squat3kg'], bench1: ['bench1', 'bench1kg', 'bench', 'panca', 'primapanca'], bench2: ['bench2', 'bench2kg'], bench3: ['bench3', 'bench3kg'], dead1: ['dead1', 'deadlift1', 'deadlift1kg', 'deadlift', 'stacco', 'primostacco'], dead2: ['dead2', 'deadlift2', 'deadlift2kg'], dead3: ['dead3', 'deadlift3', 'deadlift3kg'], bestS: ['bestsquat', 'best3squatkg'], bestB: ['bestbench', 'best3benchkg'], bestD: ['bestdeadlift', 'best3deadliftkg'], total: ['total', 'totalkg'], place: ['place'] };
+  const hi = all.slice(0, 20).findIndex(r => r.some(x => ALIAS.name.includes(nk(x))));
+  if (hi < 0) throw new Error('non trovo la riga con le intestazioni (manca la colonna “Name”). Prime colonne: ' + all[0].slice(0, 6).map(x => '“' + String(x).trim() + '”').join(', '));
+  const h = all[hi].map(nk), ix = k => { for (const a of ALIAS[k] || [nk(k)]) { const i = h.indexOf(a); if (i >= 0) return i; } return -1; };
+  // dopo gli atleti, nel foglio IPF c'è l'elenco degli arbitri: lì mi fermo
+  const end = all.findIndex((r, i) => i > hi && /^refname$/.test(nk(r[0])));
+  const rows = all.slice(hi + 1, end > 0 ? end : undefined);
+  // file di risultati (c'è il migliore, il totale o la posizione): i pesi positivi sono alzate valide
+  // (o ci sono già il 2° e il 3° tentativo, come nel foglio risultati IPF)
+  const results = ['bestS', 'bestB', 'bestD', 'total', 'place'].some(k => ix(k) >= 0) || ['squat2', 'bench2', 'dead2', 'squat3', 'bench3', 'dead3'].some(k => ix(k) >= 0 && rows.some(r => num(String(r[ix(k)] ?? '').trim())));
   const out = []; let cur = null;
   const award = (l, divTxt, wcTxt) => {
-    const d = lcDiv(divTxt), w = String(wcTxt || '').trim().replace(/\s*kg$/i, '');
+    const d = lcDiv(divTxt) || (divTxt ? null : 'Open'), w = String(wcTxt || '').trim().replace(/\s*kg$/i, '').replace(/^[-–]\s*/, '').replace(/^[mfw]\s*/i, '');
     if (!d) return;
-    if (/^all$/i.test(w) || !w) { const k = 'a:' + d; if (!l.awx.includes(k)) l.awx.push(k); return; }
-    if (!l._base) { l._base = true; l.div = d; l.wc = w; return; }
+    if (/^all$/i.test(w) || !w) { if (!l._base && !w) { l._base = true; l.div = d; return; } const k = 'a:' + d; if (!l.awx.includes(k)) l.awx.push(k); return; }
+    if (!l._base || !l.wc) { l._base = true; l.div = d; l.wc = w; return; }
     if (d !== l.div) { const k = 'w:' + d; if (!l.awx.includes(k)) l.awx.push(k); }
   };
-  for (const r of rows.slice(1)) {
+  for (const r of rows) {
     const g = k => ix(k) >= 0 ? String(r[ix(k)] ?? '').trim() : '';
     if (g('name')) {
-      const sess = g('session'), fl = g('flight');
+      const sess = g('session'), fl = g('flight'), wc0 = g('declaredAwardsWeightClass').replace(/\s*kg$/i, '').replace(/^[-–]\s*/, '');
       const cg = h.indexOf('cognome'), nm = cg >= 0 && cg !== ix('name') ? g('name') + ' ' + String(r[cg] ?? '').trim() : lcName(g('name'));
-      cur = lifter({ mem: g('memberNumber'), sur: cg >= 0 && cg !== ix('name') ? String(r[cg] ?? '').trim() : lcSur(g('name')), name: nm, team: g('team'), lot: num(g('lot')), flight: migFl((sess || '1') + (fl || 'A')), sex: /^(f|d|w)/i.test(g('gender')) ? 'F' : 'M', eq: /equip/i.test(g('rawOrEquipped')) ? 'E' : 'C', bw: num(g('bodyWeight')), born: g('birthDate'), rackS: g('squatRackHeight'), rackB: g('benchRackHeight') });
-      // LiftingCast segna i tentativi nulli con il peso negativo (-265 = 265 nullo)
-      const op = (L, v) => { const n = num(v); if (!n) return; cur[L][0].w = Math.abs(n); if (n < 0) cur[L][0].r = false; };
-      op('S', g('squat1')); op('B', g('bench1')); op('D', g('dead1'));
+      // sesso: dalla colonna, altrimenti dalla divisione o dalla categoria di peso (quelle femminili e maschili IPF sono diverse)
+      const gs = g('gender') || (/(^|\b)(f|w|women|female|donne)\b/i.test(g('division')) ? 'F' : '') || (W_ONLY.includes(wc0.replace(/^[mfw]\s*/i, '')) ? 'F' : '');
+      cur = lifter({ mem: g('memberNumber'), sur: cg >= 0 && cg !== ix('name') ? String(r[cg] ?? '').trim() : lcSur(g('name')), name: nm, team: g('team'), lot: num(g('lot')), flight: migFl((sess || '1') + (fl || 'A')), sex: /^(f|d|w)/i.test(gs) ? 'F' : 'M', eq: /equip|ply|multi|single/i.test(g('rawOrEquipped')) ? 'E' : 'C', bw: num(g('bodyWeight')), born: g('birthDate'), rackS: g('squatRackHeight'), rackB: g('benchRackHeight') });
+      // tentativi: il peso negativo è una nulla (-265 = 265 nullo); nei file di risultati il positivo è una valida
+      const op = (L, i, v) => { const n = num(v); if (!n) return; cur[L][i].w = Math.abs(n); if (n < 0) cur[L][i].r = false; else if (results) cur[L][i].r = true; };
+      [['S', 'squat'], ['B', 'bench'], ['D', 'dead']].forEach(([L, k]) => [1, 2, 3].forEach(i => op(L, i - 1, g(k + i))));
       out.push(cur);
       award(cur, g('division'), g('declaredAwardsWeightClass'));
     } else if (cur) award(cur, g('division'), g('declaredAwardsWeightClass'));
@@ -916,13 +949,21 @@ function vStampe() {
   <div class="pdoc pdoc-${pr.doc}">${printDoc()}</div>`);
 }
 // importazioni: si aprono dai pulsanti in alto (con la gara vuota sono già aperte nella pagina)
-let impOpen = null;
-const impLC = () => `<p class="note">Carica il file CSV esportato da LiftingCast (Lifters → Export). Vengono letti nome, squadra, cartellino, sessione e flight, sesso, classic/equipped, divisione, categoria di peso, peso corporeo, altezze del rack, aperture e premiazioni (le righe aggiuntive dello stesso atleta diventano premiazioni in più, “All” diventa l’assoluta). Sessione e flight entrano nelle loro colonne. Puoi anche trascinare il file in questa finestra.</p>
+let impOpen = null, impFmt = 'lc';
+const IMP_TXT = {
+  lc: 'Il file CSV esportato da LiftingCast: sia l’elenco atleti (Lifters → Export) sia i risultati con le premiazioni. Vengono letti nome, squadra, cartellino, sessione e flight, sesso, classic/equipped, divisione, categoria di peso, peso corporeo, rack, tessera, data di nascita, tentativi e premiazioni (le righe in più dello stesso atleta diventano premiazioni in più, “All” diventa l’assoluta).',
+  opl: 'Il file nel formato OpenPowerlifting (OPL Format v1): le righe iniziali con i dati della gara vengono saltate. Vengono letti nome, data di nascita, sesso, equipaggiamento, divisione, peso corporeo, categoria e tentativi (negativo = nullo). Il formato non ha squadra, cartellino né flight: tutti entrano in sessione 1, flight 1.',
+  ipf: 'Il foglio risultati standard IPF: nome, squadra, divisione, peso corporeo, categoria IPF, data di nascita, cartellino, tentativi e tessera. La parte con gli arbitri in fondo viene ignorata. Se manca il sesso lo ricavo dalla categoria di peso (quelle femminili e maschili sono diverse).',
+};
+const impLC = () => `<p class="note">${IMP_TXT[impFmt] || IMP_TXT.lc} Puoi anche trascinare il file in questa finestra.</p>
   <div class="row"><label class="ap-btn lcpick">${lcData ? 'Scegli un altro file' : 'Scegli il file CSV'}<input type="file" id="lc-file" accept=".csv,.txt,text/csv,text/plain" aria-label="File CSV di LiftingCast" class="vh"></label>${lcBusy ? '<span class="note busy"><i class="spin" aria-hidden="true"></i>Leggo il file…</span>' : lcData ? `<span class="note"><b>${esc(lcData.name)}</b>: ${lcData.ls.length} atleti trovati</span>` : ''}<label class="chk"><input type="checkbox" id="lc-rep" ${(lcRep == null ? !S.lifters.length : lcRep) ? 'checked' : ''}> Sostituisci gli atleti attuali</label><button class="primary" data-act="lcimp" ${lcData ? '' : 'disabled'}>Importa${lcData ? ' ' + lcData.ls.length + ' atleti' : ''}</button></div>${impMsg ? `<p class="msg ${impMsg.startsWith('Importati') ? 'ok' : ''}">${esc(impMsg)}</p>` : ''}`;
 const impCSV = () => `<p class="note">Incolla le righe copiate da Excel o Google Fogli, in quest’ordine: nome; sesso (M/F); divisione; classic/equipped; peso corporeo; cartellino; flight; squadra; apertura squat; apertura panca; apertura stacco; categoria (es. 63, 120+, FC: facoltativa).</p><textarea id="csv" placeholder="Giulia Ferri;F;Open;Classic;62,4;3;A;Barbell Torino;120;62,5;140;63"></textarea><div class="row"><button data-act="csv">Importa righe</button></div>`;
 function impModal() {
   if (!impOpen) return '';
-  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Importa atleti"><div class="modal-c" ${impOpen === 'lc' ? 'id="det-lc"' : ''}><div class="modal-h"><h3>${impOpen === 'lc' ? 'Importa da LiftingCast' : 'Importa da foglio di calcolo'}</h3></div>${impOpen === 'lc' ? impLC() : impCSV()}<div class="modal-f"><button class="ap-btn sm blue" data-act="impclose">OK</button></div></div></div>`;
+  const F = [['lc', 'LiftingCast', 'Export atleti o risultati'], ['opl', 'OpenPowerlifting', 'Formato OPL'], ['ipf', 'IPF Standard', 'Foglio risultati IPF'], ['csv', 'Foglio di calcolo', 'Incolla righe da Excel']];
+  return `<div class="modal" role="dialog" aria-modal="true" aria-label="Importa atleti"><div class="modal-c imp-m" ${impFmt !== 'csv' ? 'id="det-lc"' : ''}><div class="modal-h"><h3>Importa atleti</h3></div>
+  <div class="imp-f" role="radiogroup" aria-label="Formato del file">${F.map(([k, t, d]) => `<button role="radio" aria-checked="${impFmt === k}" class="${impFmt === k ? 'on' : ''}" data-act="impfmt" data-v="${k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+  ${impFmt === 'csv' ? impCSV() : impLC()}<div class="modal-f"><button class="ap-btn sm blue" data-act="impclose">OK</button></div></div></div>`;
 }
 function vAtleti() {
   const q = af.q.trim().toLowerCase();
@@ -947,12 +988,12 @@ function vAtleti() {
   const teams = [...new Set(S.lifters.map(l => (l.team || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const ev = evs();
   const cols = ['13%', '6.5%', '3.8%', '6.8%', '5.6%', '4.3%', '5.6%', '3.4%', '3.4%', '7.5%', '9%', '4.4%', '4.4%', '4.6%', ...ev.map(() => (ev.length === 1 ? 8 : 4.6) + '%'), '4.3%', '4.3%', '4.3%', '5.2%'];
-  return shell(`<div class="at-top"><div class="at-head"><h2>${S.lifters.length} ${S.lifters.length === 1 ? 'Atleta' : 'Atleti'}</h2><div class="at-cnt"><span><b>${S.lifters.length - nAbs}</b> presenti</span><button class="at-abs ${af.st === 'absent' ? 'on' : ''}" data-act="showabs" title="${af.st === 'absent' ? 'Togli il filtro e torna a tutti gli atleti' : 'Mostra solo gli atleti segnati come assenti'}" aria-pressed="${af.st === 'absent'}"><b>${nAbs}</b> assenti${af.st === 'absent' ? '<i class="at-x" aria-hidden="true">×</i>' : ''}</button>${ls.length !== S.lifters.length ? `<span class="at-sh">mostrati ${ls.length}</span>` : ''}${S.lifters.length ? `<span class="at-imp"><button data-act="impopen" data-v="lc" title="Carica il file CSV esportato da LiftingCast">Importa da LiftingCast</button><button data-act="impopen" data-v="csv" title="Incolla le righe copiate da Excel o Google Fogli">Importa da foglio di calcolo</button></span>` : ''}</div></div>
+  return shell(`<div class="at-top"><div class="at-head"><h2>${S.lifters.length} ${S.lifters.length === 1 ? 'Atleta' : 'Atleti'}</h2><div class="at-cnt"><span><b>${S.lifters.length - nAbs}</b> presenti</span><button class="at-abs ${af.st === 'absent' ? 'on' : ''}" data-act="showabs" title="${af.st === 'absent' ? 'Togli il filtro e torna a tutti gli atleti' : 'Mostra solo gli atleti segnati come assenti'}" aria-pressed="${af.st === 'absent'}"><b>${nAbs}</b> assenti${af.st === 'absent' ? '<i class="at-x" aria-hidden="true">×</i>' : ''}</button>${ls.length !== S.lifters.length ? `<span class="at-sh">mostrati ${ls.length}</span>` : ''}${S.lifters.length ? `<span class="at-imp"><button data-act="impopen" title="Importa atleti da LiftingCast, OpenPowerlifting, foglio IPF o foglio di calcolo"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Importa</button></span>` : ''}</div></div>
   ${S.lifters.length ? filters : ''}${selBar()}</div>
   <datalist id="teams">${teams.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-  ${ls.length ? `<div class="scroll at-scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup>${sortHead(`<thead><tr><th class="sl"><span class="selw"><input type="checkbox" class="rowsel" data-selall="1" ${ls.length && ls.every(l => selIds.has(l.id)) ? 'checked' : ''} aria-label="Seleziona tutti gli atleti mostrati" title="Seleziona tutti gli atleti mostrati (con i filtri attivi)">Nome e cognome</span></th><th>Cartellino ${help(tipLot)}</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW</th><th>Cat. ${help(tipCat)}</th><th title="Sessione di gara (es. 1 mattina, 2 pomeriggio, 3 sera)">Sess.</th><th title="Flight dentro la sessione">Flight</th><th>Squadra</th><th>Premiazioni ${help(tipAw)}</th><th class="n" title="Altezza del rack nello squat">Rack SQ</th><th class="n" title="Altezza del rack nella panca">Rack PA</th><th class="n" title="Altezza delle sicure nella panca">Sicure PA</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="ck tipd" title="Certificato medico: spunta quando l’atleta ha consegnato il certificato medico agonistico valido. Il filtro “Senza certificato” mostra chi manca.">Cert.</th><th class="ck tipd" title="Tesseramento: spunta quando la tessera federale dell’atleta per la stagione è in regola. Il filtro “Tessera da sistemare” mostra chi manca.">Tess.</th><th class="ck tipd" title="Assente: spunta se l’atleta non si presenta. Esce dall’ordine di chiamata, dal tabellone e dalle classifiche, ma resta nell’elenco e puoi rimetterlo in gara togliendo la spunta.">Ass.</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead>`, 'atleti', ['name', 'lot', 'sex', 'div', 'eq', 'bw', 'wc', 'sess', 'fl', 'team', 'aw', 'rackS', 'rackB', 'safB', ...ev.map(x => 'op:' + x), 'med', 'card', 'absent', null])}<tbody>${ls.map(l => { const w = wcWarn(l); return `<tr class="${l.absent ? 'absent' : ''} ${selIds.has(l.id) ? 'picked' : ''}"><td class="sl"><span class="selw"><input type="checkbox" class="rowsel" data-sel="${l.id}" ${selIds.has(l.id) ? 'checked' : ''} aria-label="Seleziona ${esc(l.name || 'atleta')}">${inp(l, 'name')}</span></td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="${w ? 'wcw' : ''}" title="${esc(w)}">${sel(l, 'wc', [['', '—'], ...[...new Set([...wcList(l), ...(l.wc && l.wc !== 'FC' ? [l.wc] : [])])].map(x => [x, x]), ['FC', 'FC · fuori classifica']])}</td><td>${flSel(l, 0)}</td><td>${flSel(l, 1)}</td><td>${inp(l, 'team', 'list="teams" autocomplete="off"')}</td><td class="awc"><button class="awb" data-act="awedit" data-v="${l.id}" title="${esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · ') || 'Nessuna premiazione')}">${unranked(l) ? '<span class="note">—</span>' : esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · '))}</button></td><td>${inp(l, 'rackS', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'rackB', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'safB', 'class="r" inputmode="decimal"')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="ck"><input type="checkbox" id="f-${l.id}-med" data-f="${l.id}|med" ${l.med ? 'checked' : ''} aria-label="Certificato medico consegnato"></td><td class="ck"><input type="checkbox" id="f-${l.id}-card" data-f="${l.id}|card" ${l.card ? 'checked' : ''} aria-label="Tesseramento in regola"></td><td class="ck"><input type="checkbox" class="absck" id="f-${l.id}-absent" data-f="${l.id}|absent" ${l.absent ? 'checked' : ''} aria-label="Assente"></td><td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`; }).join('')}</tbody></table></div>` : (S.lifters.length ? '<p class="note">Nessun atleta corrisponde ai filtri.</p>' : '<p class="note">Ancora nessun atleta. Puoi importarli dal file CSV di LiftingCast qui sotto.</p>')}
+  ${ls.length ? `<div class="scroll at-scroll"><table class="at grid"><colgroup>${cols.map(w => `<col style="width:${w}">`).join('')}</colgroup>${sortHead(`<thead><tr><th class="sl"><span class="selw"><input type="checkbox" class="rowsel" data-selall="1" ${ls.length && ls.every(l => selIds.has(l.id)) ? 'checked' : ''} aria-label="Seleziona tutti gli atleti mostrati" title="Seleziona tutti gli atleti mostrati (con i filtri attivi)">Nome e cognome</span></th><th>Cartellino ${help(tipLot)}</th><th>Sesso</th><th>Divisione</th><th>Equip.</th><th class="n">BW</th><th>Cat. ${help(tipCat)}</th><th title="Sessione di gara (es. 1 mattina, 2 pomeriggio, 3 sera)">Sess.</th><th title="Flight dentro la sessione">Flight</th><th>Squadra</th><th>Premiazioni ${help(tipAw)}</th><th class="n" title="Altezza del rack nello squat">Rack SQ</th><th class="n" title="Altezza del rack nella panca">Rack PA</th><th class="n" title="Altezza delle sicure nella panca">Sicure PA</th>${ev.map(x => `<th class="n">1° ${LN[x]}</th>`).join('')}<th class="ck tipd" title="Certificato medico: spunta quando l’atleta ha consegnato il certificato medico agonistico valido. Il filtro “Senza certificato” mostra chi manca.">Cert.</th><th class="ck tipd" title="Tesseramento: spunta quando la tessera federale dell’atleta per la stagione è in regola. Il filtro “Tessera da sistemare” mostra chi manca.">Tess.</th><th class="ck tipd" title="Assente: spunta se l’atleta non si presenta. Esce dall’ordine di chiamata, dal tabellone e dalle classifiche, ma resta nell’elenco e puoi rimetterlo in gara togliendo la spunta.">Ass.</th><th class="sr"><span class="vh">Azioni</span></th></tr></thead>`, 'atleti', ['name', 'lot', 'sex', 'div', 'eq', 'bw', 'wc', 'sess', 'fl', 'team', 'aw', 'rackS', 'rackB', 'safB', ...ev.map(x => 'op:' + x), 'med', 'card', 'absent', null])}<tbody>${ls.map(l => { const w = wcWarn(l); return `<tr class="${l.absent ? 'absent' : ''} ${selIds.has(l.id) ? 'picked' : ''}"><td class="sl"><span class="selw"><input type="checkbox" class="rowsel" data-sel="${l.id}" ${selIds.has(l.id) ? 'checked' : ''} aria-label="Seleziona ${esc(l.name || 'atleta')}">${inp(l, 'name')}</span></td><td>${inp(l, 'lot')}</td><td>${sel(l, 'sex', [['M', 'M'], ['F', 'F']])}</td><td>${sel(l, 'div', DIVS.map(d => [d, d]))}</td><td>${sel(l, 'eq', [['C', 'Classic'], ['E', 'Equipped']])}</td><td>${inp(l, 'bw')}</td><td class="${w ? 'wcw' : ''}" title="${esc(w)}">${sel(l, 'wc', [['', '—'], ...[...new Set([...wcList(l), ...(l.wc && l.wc !== 'FC' ? [l.wc] : [])])].map(x => [x, x]), ['FC', 'FC · fuori classifica']])}</td><td>${flSel(l, 0)}</td><td>${flSel(l, 1)}</td><td>${inp(l, 'team', 'list="teams" autocomplete="off"')}</td><td class="awc"><button class="awb" data-act="awedit" data-v="${l.id}" title="${esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · ') || 'Nessuna premiazione')}">${unranked(l) ? '<span class="note">—</span>' : esc(awardsOf(l).map(a => awardLabel(a, l)).join(' · '))}</button></td><td>${inp(l, 'rackS', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'rackB', 'class="r" inputmode="decimal"')}</td><td>${inp(l, 'safB', 'class="r" inputmode="decimal"')}</td>${ev.map(x => `<td><input id="o-${l.id}-${x}" class="r" data-o="${l.id}|${x}" value="${esc(l[x][0].w ?? '')}" inputmode="decimal" aria-label="Apertura ${LN[x]}" ${l[x][0].r != null ? 'disabled' : ''}></td>`).join('')}<td class="ck"><input type="checkbox" id="f-${l.id}-med" data-f="${l.id}|med" ${l.med ? 'checked' : ''} aria-label="Certificato medico consegnato"></td><td class="ck"><input type="checkbox" id="f-${l.id}-card" data-f="${l.id}|card" ${l.card ? 'checked' : ''} aria-label="Tesseramento in regola"></td><td class="ck"><input type="checkbox" class="absck" id="f-${l.id}-absent" data-f="${l.id}|absent" ${l.absent ? 'checked' : ''} aria-label="Assente"></td><td class="sr"><button class="del ${arm === l.id ? 'arm' : ''}" data-act="del" data-v="${l.id}">${arm === l.id ? 'Conferma' : 'Elimina'}</button></td></tr>`; }).join('')}</tbody></table></div>` : (S.lifters.length ? '<p class="note">Nessun atleta corrisponde ai filtri.</p>' : '<p class="note">Ancora nessun atleta. Puoi importarli qui sotto da LiftingCast, OpenPowerlifting, foglio IPF o foglio di calcolo.</p>')}
   ${awModal()}${bulkModal()}
-  ${S.lifters.length ? impModal() : `<section class="card imp-empty" id="det-lc"><h3>Importa da LiftingCast</h3>${impLC()}</section><section class="card imp-empty"><h3>Importa da foglio di calcolo</h3>${impCSV()}</section>`}`);
+  ${S.lifters.length ? impModal() : (() => { const o = impOpen; impOpen = true; const h = impModal().replace('<div class="modal" role="dialog" aria-modal="true" aria-label="Importa atleti">', '<div class="imp-inline">').replace('<div class="modal-f"><button class="ap-btn sm blue" data-act="impclose">OK</button></div>', ''); impOpen = o; return h; })()}`);
 }
 // categorie: sesso · classic/equipped · divisione · peso
 // categorie di premiazione: quella di iscrizione (divisione + peso) più quelle aggiunte a mano,
@@ -1153,7 +1194,7 @@ function vImpost() {
   const danger = row('Svuota gara', 'Toglie tutti gli atleti e i risultati, la gara resta.', `<button class="danger ${arm === 'reset' ? 'arm' : ''}" data-act="reset">${arm === 'reset' ? 'Conferma: svuota tutto' : 'Svuota'}</button>`)
     + (isBoss() ? row('Elimina gara', 'Cancella per sempre la gara, gli atleti e i risultati. Non si può annullare.', `<button class="danger ${arm === 'delmeet' ? 'arm' : ''}" data-act="delmeet">${arm === 'delmeet' ? 'Conferma: elimina per sempre' : 'Elimina'}</button>`) : '');
   return shell(`<div class="ap-page st-page"><header class="ap-head"><h1>Impostazioni</h1><p>Dati della gara, punteggio a squadre, staff e backup.</p></header>
-  ${sec('Gara', gara)}${sec('Classifica a squadre', team)}${sec('Staff', staff)}${sec('Su questo dispositivo', dev)}${sec('Dati e backup', backup)}${sec('Zona pericolosa', danger, 'danger-box')}</div>`);
+  ${sec('Gara', gara)}${sec('Regole automatiche', row('Tempo di compensazione', 'Regolamento IPF: nei gruppi con meno di 6 atleti, a fine giro parte da solo il conto alla rovescia (1 minuto con 5 atleti, 2 con 4, 3 con 3 o meno). Finisce da solo; puoi anche fermarlo dalla Pausa in Gara.', `<label class="sw"><input type="checkbox" id="m-comp" data-mb="compOff" data-inv="1" ${m.compOff ? '' : 'checked'} aria-label="Tempo di compensazione automatico"><i></i></label>`))}${sec('Classifica a squadre', team)}${sec('Staff', staff)}${sec('Su questo dispositivo', dev)}${sec('Dati e backup', backup)}${sec('Zona pericolosa', danger, 'danger-box')}</div>`);
 }
 const nextLabel = () => { const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock(); return nb ? `${LN[nb[0]]} · ${flLabel(nb[1])}` : ''; };
 // dischi per lato raggruppati, con il pallino del colore: "25(3) · 10 · 2,5" per gli spotter
@@ -1515,6 +1556,7 @@ document.addEventListener('change', e => {
   }
   else if (d.cf !== undefined && t.tagName === 'SELECT') { cf[d.cf] = t.value; render(); }
   else if (d.pr !== undefined) { pr[d.pr] = t.value; render(); }
+  else if (d.mb) { mutate(() => { S.meet[d.mb] = d.inv ? !t.checked : t.checked; }); }
   else if (d.psref) { const [n, k] = d.psref.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
   else if (d.ps) { const [n, k] = d.ps.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
   else if (d.fl) { const [id, part] = d.fl.split('|'); mutate(() => { const l = findL(id); if (!l) return; const p = flParts(l.flight); p[+part] = +t.value; l.flight = flKey(p[0], p[1]); }); }
@@ -1665,6 +1707,8 @@ setInterval(() => {
   document.querySelectorAll('[data-decl]').forEach(e => { const r = Math.max(0, +e.dataset.decl - Date.now()); e.textContent = clk(r); e.classList.toggle('low', r <= 15000); });
   document.querySelectorAll('[data-declbar]').forEach(e => { const f = Math.max(0, +e.dataset.declbar - Date.now()) / DECL_MS; e.style.width = (f * 100).toFixed(1) + '%'; e.style.background = declCol(f); });
   if (tipFor && !tipFor.isConnected) tipHide();
+  // il tempo di compensazione finisce da solo
+  if (isOwner() && S.brk && S.brk.comp && S.brk.on && S.brk.run && S.brk.end <= Date.now()) mutate(() => { S.brk = Object.assign(brk(), { on: false, run: false, end: 0, comp: false, label: S.brk.lab0 || 'Pausa' }); });
   if (isOwner() && (S.decl || []).some(d => d.end <= Date.now())) {
     S.decl = S.decl.filter(d => { if (d.end > Date.now()) return true; const l = findL(d.id), x = l && l[d.L] && l[d.L][d.n]; if (x && x.auto && x.r == null) delete x.auto; return false; });
     save();
