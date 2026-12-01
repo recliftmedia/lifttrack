@@ -1029,7 +1029,7 @@ header.top{position:sticky;top:0;z-index:45}
 .org-tm input.org-tl{width:120px!important;min-width:0!important;font-size:13px;padding:3px 8px!important;border:1px solid var(--line)!important;border-radius:6px;background:var(--card)!important;font-weight:600}
 .org-x{min-height:24px!important;height:24px;width:24px;padding:0!important;border-radius:50%;border:0;background:transparent;color:var(--mute);font-size:17px;line-height:1}.org-x:hover{background:#d7262b;color:#fff}
 .org-add{font-size:12.5px;margin:4px 0 2px;display:inline-block}.org-tm select{font-size:12.5px!important;min-height:28px!important;height:28px;padding:0 24px 0 8px!important;width:auto!important;max-width:240px;margin:0}.org-tm span{display:flex;align-items:center;gap:4px}.org-tm input.tmi{min-width:0!important;width:62px!important;font-size:13px;padding:3px 6px!important;border:1px solid var(--line)!important;border-radius:6px;background:var(--card)!important;text-align:center;font-variant-numeric:tabular-nums}.org-tm i{font-style:normal;color:var(--mute)}
-.org-cp{font-size:12px;margin-left:6px}
+
 .tt-t{min-width:820px}.tt-mv{white-space:nowrap;padding:2px 4px!important;overflow:visible!important;text-overflow:clip!important}.tt-h{cursor:grab;color:var(--mute);font-weight:800;padding:0 4px;letter-spacing:-.2em;user-select:none}.tt-h:active{cursor:grabbing}
 .tt-ar{min-height:22px!important;height:22px;width:22px;padding:0!important;border:0;background:transparent;color:var(--mute);font-size:13px;border-radius:5px}.tt-ar:not(:disabled):hover{background:light-dark(#ececf0,#2c2c2e);color:var(--ink)}.tt-ar:disabled{opacity:.25}
 tr.tt-dragging td{opacity:.45}tr.tt-over-a td{box-shadow:inset 0 3px 0 #d7262b}tr.tt-over-b td{box-shadow:inset 0 -3px 0 #d7262b}
@@ -1286,6 +1286,12 @@ select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;backg
 .top .stat,.top .user{flex:none}
 @media (max-width:1400px){.top .user-em{display:none}}
 @media (max-width:1180px){.top .stat-t{display:none}.top .stat::before{margin-right:0}}
+
+/* Staff: titolo della sessione e icona "copia nomi" sulla stessa riga, senza sovrapporsi */
+.org-th{display:flex;align-items:center;gap:6px;min-width:0}
+.org-th>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org-cp{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;min-height:26px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--mute);cursor:pointer}
+.org-cp:hover{border-color:var(--line);background:var(--card);color:var(--ink,#111)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
