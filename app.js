@@ -1063,9 +1063,10 @@ function printDoc() {
 function vStampe() {
   if (!S.lifters.length) return shell(emptyMeet());
   const ss = sessions(), M = S.meet, si = (n, k, lab, type = 'text', ph = '') => `<input id="ps-${n}-${k}" data-ps="${n}|${k}" type="${type}" value="${esc(sessInfo(n)[k] || '')}" aria-label="${lab} sessione ${n}" placeholder="${ph}">`;
-  return shell(`<div class="noprint"><div class="sh-head"><h1>Stampe</h1><span class="note">Scegli il foglio, controlla l’anteprima e premi “Stampa / Salva PDF”: dalla finestra di stampa puoi salvarlo come PDF.</span></div>
-  <div class="row pset2"><label>Pedana <input id="m-platform" data-m="platform" value="${esc(M.platform || '')}" placeholder="1" style="width:80px"></label><span class="note">Nomi, date, pesata e inizio gara delle sessioni vengono dalla <a href="${href('programma')}">Timetable</a>.</span></div>
-  <div class="pbar"><div class="seg" role="group" aria-label="Foglio">${PDOCS.map(([k, t, d]) => `<button data-act="pdoc" data-v="${k}" class="${pr.doc === k ? 'on' : ''}" title="${esc(d)}">${t}</button>`).join('')}</div><label>Sessione<select id="pr-sess" data-pr="sess"><option value="">Tutte</option>${ss.map(n => `<option value="${n}" ${+pr.sess === n ? 'selected' : ''}>${esc(sessTitle(n))}</option>`).join('')}</select></label><span style="flex:1"></span><button class="primary" data-act="print">Stampa / Salva PDF</button></div></div>
+  return shell(`<div class="noprint pr-top"><div class="sh-head"><h1>Stampe</h1></div>
+  <div class="pr-bar"><label>Sessione<select id="pr-sess" data-pr="sess"><option value="">Tutte</option>${ss.map(n => `<option value="${n}" ${+pr.sess === n ? 'selected' : ''}>${esc(sessTitle(n))}</option>`).join('')}</select></label><button class="primary" data-act="print">Stampa / Salva PDF</button></div>
+  <div class="seg pr-docs" role="group" aria-label="Foglio">${PDOCS.map(([k, t, d]) => `<button data-act="pdoc" data-v="${k}" class="${pr.doc === k ? 'on' : ''}" title="${esc(d)}">${t}</button>`).join('')}</div>
+  <p class="note pr-note">Scegli il foglio e controlla l’anteprima; dalla finestra di stampa puoi salvarlo come PDF. Nomi, date, pesata e inizio gara delle sessioni vengono dalla <a href="${href('programma')}">Timetable</a>.</p></div>
   <div class="pdoc pdoc-${pr.doc}">${printDoc()}</div>`);
 }
 // importazioni: si aprono dai pulsanti in alto (con la gara vuota sono già aperte nella pagina)

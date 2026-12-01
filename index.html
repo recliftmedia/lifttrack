@@ -1459,6 +1459,17 @@ body:has(.modal) #gd-point{display:none}
 .pga-t td{padding:10px 10px!important;line-height:1.35}
 .pga-s small{margin-top:3px}
 @media print{.pga-pr .pga-t{font-size:10.5pt!important}.pga-pr .pga-t td{padding:7pt 8pt!important}.pga-pr .pga-t thead th{padding:6pt 8pt!important}.pga-pr .pga-d{margin:20pt 0 6pt!important;font-size:11pt!important}}
+
+/* Stampe: tutto centrato; in alto sessione e stampa, sotto i fogli, poi l'anteprima */
+.pr-top{max-width:1100px;margin:0 auto 14px;text-align:center}
+.pr-top .sh-head{justify-content:center}
+.pr-bar{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.pr-bar label{display:flex;align-items:center;gap:8px;font-weight:600}
+.pr-bar select{width:auto;min-width:220px}
+.pr-docs{display:flex!important;justify-content:center;flex-wrap:wrap;margin:0 auto 10px;width:fit-content;max-width:100%}
+.pr-note{margin:0 auto;max-width:720px}
+.pr-docs button:not(.on){color:var(--ink,#111)!important;opacity:.75}.pr-docs button:not(.on):hover{opacity:1}
+.r-stampe .pdoc{margin-left:auto!important;margin-right:auto!important}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
