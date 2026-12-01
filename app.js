@@ -561,7 +561,8 @@ const ACT = {
   orghadd: v => { const [k, n] = v.split('|'); mutate(() => setRoleTimes(k, n, a => [...a, { id: 'h' + uid(), l: '', a: '', b: '' }])); },
   orghdel: v => { const [k, n, id] = v.split('|'); mutate(() => setRoleTimes(k, n, a => a.filter(x => x.id !== id))); },
   ttadd: v => mutate(() => { const o = orgOf(), tt = Object.assign({}, o.tt || {}); tt[v] = [...(tt[v] || []), { id: 't' + uid(), t: '', a: '', b: '' }]; S.org = Object.assign({}, o, { tt }); }),
-  gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; if (gDone(GUIDE[i], g)) g.rev = i; else delete g.rev; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
+  gdgo: v => { const g = gGet() || {}; const i = Math.max(0, Math.min(GUIDE.length - 1, +v)); g.step = i; g.min = false; g.end = false; if (gDone(GUIDE[i], g)) g.rev = i; else delete g.rev; if (GUIDE[i].tour) g.tour = 0; gSet(g); if (R.v !== GUIDE[i].v) nav(href(GUIDE[i].v)); else render(); },
+  gdtour: v => { const g = gGet() || {}; const n = (g.tour || 0) + (+v); if (n >= GTOUR.length) { g.tour = 0; g.seen = Object.assign({}, g.seen, { gara: 1 }); if (g.rev === g.step) delete g.rev; gSet(g); const t = document.getElementById('gd-tour'); if (t) t.remove(); render(); return; } g.tour = Math.max(0, n); gSet(g); render(); },
   gdmin: () => { const g = gGet() || { step: 0 }; g.min = !g.min; gSet(g); render(); },
   gdend: () => { const g = gGet() || {}; g.end = true; gSet(g); render(); toast('Guida chiusa. La riapri da Impostazioni.'); },
   gdstart: () => { gSet({ step: 0 }); nav(href(GUIDE[0].v)); },
@@ -666,7 +667,7 @@ const GUIDE = [
   { v: 'giudici', t: 'Giudici', d: 'Scegli il PIN e manda ai tre arbitri il link della loro postazione: votano dal telefono e le luci arrivano subito su tabellone e regia.', hl: () => { const e = document.querySelector('.stf-b [data-act=copy]'); return e ? { el: e, ph: 'Copia i 3 link con il PIN e mandali ai giudici, per esempio su WhatsApp' } : null; }, ok: 'visit' },
   { v: 'stampe', t: 'Stampe', d: 'Stampa quello che serve il giorno della gara: nomination e gruppi, fogli di pesata, controllo attrezzatura, giuria e cartellini.', hl: () => { const e = document.querySelector('[data-act=print]'); return e ? { el: e, ph: 'Scegli il foglio qui sopra, controlla l’anteprima e premi Stampa / Salva PDF' } : null; }, ok: 'visit' },
   { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', hl: () => { const e = document.querySelector('a.ap-btn[href$="/tabellone"]'); return e ? { el: e, ph: 'Apri il tabellone sul computer del maxischermo. Per la diretta copia in OBS i link degli overlay qui sopra' } : null; }, ok: 'visit' },
-  { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata, poi qui scegli il gruppo e premi Avvia. Valida (G) e Nulla (N) registrano le decisioni; Annulla torna indietro.', ok: 'visit', hl: () => { const e = document.querySelector('#sel-flight'); return e ? { el: e, ph: 'Scegli il gruppo che sale in pedana, poi chiama l’atleta e premi Avvia per far partire il minuto' } : null; } }
+  { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata. Qui sotto ti mostro a cosa serve ogni pulsante della regia: leggi e premi OK per passare al successivo.', ok: 'visit', tour: true }
 ];
 const gDone = (st, g) => st.ok === 'visit' ? !!(g.seen || {})[st.v] : !!st.ok();
 function guidePanel() {
@@ -681,6 +682,37 @@ function guidePanel() {
   <div class="gd-dots">${dots}</div>${done && !last ? `<p class="gd-nx">Prossimo passo: <b>${esc(GUIDE[i + 1].t)}</b></p>` : ''}
   <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary ${done ? 'gd-next' : ''}" data-act="gdgo" data-v="${i + 1}">${done ? `Avanti <span class="gd-arr" aria-hidden="true">→</span>` : 'Salta'}</button>`}</div></aside>`;
 }
+// passo "Pronti per la gara": giro dei pulsanti della regia, uno alla volta (OK per il successivo, Indietro per rivederne uno)
+const GTOUR = [
+  ['.stage [data-act=lift]', 'Alzata', 'Squat, Panca, Stacco: l’alzata in corso. A fine gruppo RecMeet passa da solo a quella dopo; cliccala solo per correggere.'],
+  ['#sel-flight', 'Gruppo in pedana', 'La sessione e il gruppo che stanno alzando. Anche questo avanza da solo nell’ordine giusto.'],
+  ['.st-wk', 'Peso sul bilanciere', 'I kg da caricare e i dischi per lato: è quello che leggono i caricatori.'],
+  ['.st-who', 'Atleta in pedana', 'Chi deve alzare adesso, con squadra, categoria e cartellino.'],
+  ['.st-clk', 'Minuto', 'Il minuto che l’atleta ha per iniziare l’alzata. Clic sul tempo per correggerlo; ↺ 1:00 lo riporta a un minuto e lo ferma.'],
+  ['[data-act=clock]', 'Avvia (barra spaziatrice)', 'Fa partire il minuto quando lo speaker chiama l’atleta. Ripremi per fermarlo.'],
+  ['[data-act=good]', 'Valida (tasto G)', 'Alzata buona: luce bianca su tabellone e overlay, e propone il tentativo dopo a +2,5 kg. Serve se i giudici non votano dal telefono.'],
+  ['[data-act=bad]', 'Nulla (tasto N)', 'Alzata nulla: luce rossa, e propone lo stesso peso per il tentativo dopo.'],
+  ['[data-act=undo]', 'Annulla', 'Torna indietro di un passo se hai sbagliato, per esempio un esito segnato per errore. Si può premere più volte.'],
+  ['[data-act=hold]', 'Cambio chiamata (tasto C)', 'Un atleta sta cambiando peso: schermi e speaker mostrano “non caricare” e il minuto si ferma. Ripremi quando il nuovo peso è scritto.'],
+  ['.spk-mini', 'Frase per lo speaker', 'Cosa annunciare: peso caricato e chi è in pedana, chi si prepara e chi viene dopo.'],
+  ['.ap-card.flt', 'Tabella del gruppo', 'Tutti gli atleti del gruppo: qui scrivi i pesi dei tentativi che consegnano al tavolo; ✓ e ✕ segnano un esito a mano.'],
+  ['.ap-card.flt [data-act=pin], .ap-card.flt [data-act=callx]', 'Chiama', 'Porta subito quell’atleta in pedana, fuori dall’ordine di chiamata (per esempio per un errore); poi si torna all’ordine giusto.'],
+  ['.ap-card.next', 'Ordine di chiamata', 'Chi alza dopo, nell’ordine del regolamento IPF: peso crescente, a parità il cartellino più basso.'],
+  ['.ap-card.brk', 'Pausa', 'Scegli i minuti e premi Avvia: il conto alla rovescia compare su tabellone, overlay e speaker.']
+];
+function gTour(g, rev) {
+  let t = document.getElementById('gd-tour');
+  const i = Math.max(0, Math.min(GTOUR.length - 1, g.tour || 0)), [sel, ti, tx] = GTOUR[i], e = document.querySelector(sel);
+  if (!e) { if (t) t.remove(); return; }
+  e.classList.add('gd-hl');
+  if (!t) { t = document.createElement('div'); t.id = 'gd-tour'; t.className = 'noprint'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-label', 'Giro dei pulsanti'); document.body.appendChild(t); }
+  t.innerHTML = `<div class="gt-n">${i + 1} di ${GTOUR.length}</div><b>${esc(ti)}</b><p>${esc(tx)}</p><div class="gt-f"><button data-act="gdtour" data-v="-1" ${i ? '' : 'disabled'}>Indietro</button><button class="primary" data-act="gdtour" data-v="1">${i === GTOUR.length - 1 ? 'Fine' : 'OK'}</button></div>`;
+  t._el = e; if (t._i !== i) { t._i = i; const r = e.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 200) e.scrollIntoView({ block: 'center' }); }
+  gTourPlace();
+}
+function gTourPlace() { const t = document.getElementById('gd-tour'); if (!t || !t._el) return; if (!t._el.isConnected) return; const r = t._el.getBoundingClientRect(), h = t.offsetHeight, w = t.offsetWidth;
+  const below = r.bottom + 12 + h < innerHeight; t.style.top = (below ? r.bottom + 12 : Math.max(56, r.top - h - 12)) + 'px'; t.style.left = Math.min(innerWidth - w - 10, Math.max(10, r.left)) + 'px'; t.classList.toggle('up', !below); }
+addEventListener('scroll', gTourPlace, true); addEventListener('resize', gTourPlace);
 // freccia in sovrimpressione sotto la scheda del passo successivo (fuori dalla barra, che la taglierebbe)
 function gArrow(tab) {
   let a = document.getElementById('gd-arrow');
@@ -706,15 +738,16 @@ function gPointPlace() { const a = document.getElementById('gd-point'); if (!a |
 document.addEventListener('focusin', gPointPlace); document.addEventListener('focusout', () => setTimeout(gPointPlace, 0));
 addEventListener('scroll', gPointPlace, true); addEventListener('resize', gPointPlace);
 function guideAfter() {
-  const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); gPoint(null); return; }
+  const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); gPoint(null); const t = document.getElementById('gd-tour'); if (t) t.remove(); return; }
   const st = GUIDE[g.step || 0]; if (!st) { gArrow(null); return; }
   // la guida segue la schermata in cui vai: se apri una scheda di un altro passo, la guida passa a quel passo
   // (il primo ancora da finire su quella scheda, altrimenti il primo)
   if (R.v !== st.v && !g.min) { const js = GUIDE.map((x, j) => x.v === R.v ? j : -1).filter(j => j >= 0); if (js.length) { const j = js.find(j => !gDone(GUIDE[j], g)); if (j != null && j !== g.step) { g.step = j; gSet(g); setTimeout(render, 0); return; } } }
-  document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab')); gPoint(null);
+  document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab')); gPoint(null); const gt0 = document.getElementById('gd-tour'); if (gt0 && !(R.v === 'gara')) gt0.remove();
   // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
   const nx = GUIDE[(g.step || 0) + 1];
   gArrow(null);
+  if (st.tour) { const tt = document.getElementById('gd-tour'); if (g.min || R.v !== st.v || (gDone(st, g) && g.rev !== g.step)) { if (tt) tt.remove(); return; } gTour(g); return; }
   if (g.min || R.v !== st.v || !st.hl) return;
   // frecce e riquadro rosso finché il passo non è fatto; spariscono quando lo fai e tornano se ci ritorni con la guida
   // (Indietro o i trattini), così puoi ripercorrere la procedura

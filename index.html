@@ -1479,6 +1479,20 @@ body:has(.modal) #gd-point{display:none}
 .jt th{white-space:normal;line-height:1.15;vertical-align:middle}
 @media print{.psec.jury .jt{width:calc(100% - 2px)}}
 @media print{.pt,.org-pr table,.pga-t{width:calc(100% - 2px)!important}}
+
+/* giro dei pulsanti della regia */
+#gd-tour{position:fixed;z-index:90;width:300px;background:#d7262b;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.3);font-size:13px;line-height:1.4}
+#gd-tour::before{content:'';position:absolute;left:18px;top:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#d7262b}
+#gd-tour.up::before{top:auto;bottom:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#d7262b}
+#gd-tour .gt-n{font-size:11px;font-weight:700;opacity:.8;text-transform:uppercase;letter-spacing:.05em}
+#gd-tour b{display:block;font-size:15px;margin:2px 0 4px}
+#gd-tour p{margin:0 0 10px;font-weight:400}
+#gd-tour .gt-f{display:flex;gap:8px;justify-content:flex-end}
+#gd-tour .gt-f button{min-height:30px;padding:4px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;font-weight:600;cursor:pointer}
+#gd-tour .gt-f button.primary{background:#fff;color:#d7262b;border-color:#fff}
+#gd-tour .gt-f button:disabled{opacity:.4;cursor:default}
+body:has(.modal) #gd-tour{display:none}
+@media print{#gd-tour{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
