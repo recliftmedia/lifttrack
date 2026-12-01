@@ -652,7 +652,7 @@ const GUIDE = [
   { v: 'atleti', t: 'Atleti iscritti', d: 'Importa le nomination con il pulsante Importa (LiftingCast, OpenPowerlifting, foglio IPF o Excel) oppure aggiungi gli atleti uno a uno. Controlla sesso, categoria di peso e divisione.', ok: () => S.lifters.length > 0, hl: '[data-act=impopen], .imp-f' },
   { v: 'programma', t: 'Sessioni, gruppi e orari', d: 'Premi Proponi orari: RecMeet divide gli atleti in sessioni e gruppi e prepara la timetable con pesate e alzate. Sposta i gruppi o cambia gli orari se serve, poi premi Applica.', ok: gSessOk, hl: '[data-act=pzopen]' },
   { v: 'atleti', t: 'Sorteggio dei cartellini', d: 'Il numero di cartellino decide l’ordine di pesata e, a parità di peso, l’ordine di alzata (regolamento IPF). Premi Sorteggia cartellini: ogni atleta riceve un numero diverso.', ok: () => S.lifters.length > 0 && S.lifters.every(l => l.lot != null && l.lot !== ''), hl: '[data-act=lotdraw]' },
-  { v: 'staff', t: 'Staff', d: 'Assegna le persone ai ruoli di ogni sessione: speaker, segreteria, cronometrista, spotter e caricatori. Gli orari dei ruoli si prendono dalla timetable.', ok: () => Object.values(orgOf().c || {}).some(v => v && String(v).trim()), hl: '.org-t tbody input[data-org]' },
+  { v: 'staff', t: 'Staff', d: 'Assegna le persone ai ruoli di ogni sessione: speaker, segreteria, cronometrista, spotter e caricatori. Gli orari dei ruoli si prendono dalla timetable.', ok: () => Object.values(orgOf().c || {}).some(v => v && String(v).trim()), keep: true, hl: () => { const ins = [...document.querySelectorAll('.org-t tbody input[data-org]')].filter(e => !e.value.trim()); ins.sort((a, b) => (+a.dataset.org.split('|')[2]) - (+b.dataset.org.split('|')[2])); return ins[0] || null; }, ptr: 'Continua da qui' },
   { v: 'giudici', t: 'Giudici', d: 'Scegli il PIN e manda ai tre arbitri il link della loro postazione: votano dal telefono e le luci arrivano subito su tabellone e regia.', ok: 'visit' },
   { v: 'stampe', t: 'Stampe', d: 'Stampa quello che serve il giorno della gara: nomination e gruppi, fogli di pesata, controllo attrezzatura, giuria e cartellini.', ok: 'visit' },
   { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', ok: 'visit' },
@@ -666,7 +666,7 @@ function guidePanel() {
   if (g.min) return `<button class="gd-pill noprint" data-act="gdmin" title="Riapri la guida">Guida · ${i + 1}/${GUIDE.length} · ${esc(st.t)}</button>`;
   const dots = GUIDE.map((x, j) => `<button class="gd-dot ${j === i ? 'on' : ''} ${gDone(x, g) ? 'ok' : ''}" data-act="gdgo" data-v="${j}" title="${j + 1}. ${esc(x.t)}${gDone(x, g) ? ' · fatto' : ''}" aria-label="Passo ${j + 1}: ${esc(x.t)}"></button>`).join('');
   return `<aside class="gd noprint" aria-label="Guida alla preparazione della gara"><div class="gd-h"><span>Passo ${i + 1} di ${GUIDE.length}</span><button class="gd-ic" data-act="gdmin" title="Riduci la guida" aria-label="Riduci la guida">–</button><button class="gd-ic" data-act="gdend" title="Chiudi la guida (la riapri da Impostazioni)" aria-label="Chiudi la guida">×</button></div>
-  <h3>${esc(st.t)}</h3>${done ? `<div class="gd-done"><span class="gd-ck" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Passo completato</b><span>${last ? 'La gara è pronta. Premi Fine per chiudere la guida.' : 'Premi Avanti per continuare.'}</span></div></div>` : `<p>${esc(st.d)}</p>`}
+  <h3>${esc(st.t)}</h3>${done ? `<div class="gd-done"><span class="gd-ck" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Passo completato</b><span>${last ? 'La gara è pronta. Premi Fine per chiudere la guida.' : st.keep ? 'Continua a inserire i nomi dove indica la freccia, oppure premi Avanti.' : 'Premi Avanti per continuare.'}</span></div></div>` : `<p>${esc(st.d)}</p>`}
   ${here || done ? '' : `<button class="gd-go" data-act="gdgo" data-v="${i}">Vai a ${esc(({ impostazioni: 'Impostazioni', atleti: 'Atleti', programma: 'Timetable', staff: 'Staff', giudici: 'Giudici', stampe: 'Stampe', schermi: 'Schermi', gara: 'Gara' })[st.v])}</button>`}
   <div class="gd-dots">${dots}</div>${done && !last ? `<p class="gd-nx">Prossimo passo: <b>${esc(GUIDE[i + 1].t)}</b></p>` : ''}
   <div class="gd-f"><button data-act="gdgo" data-v="${i - 1}" ${i ? '' : 'disabled'}>Indietro</button>${last ? `<button class="primary" data-act="gdend">Fine</button>` : `<button class="primary ${done ? 'gd-next' : ''}" data-act="gdgo" data-v="${i + 1}">${done ? `Avanti <span class="gd-arr" aria-hidden="true">→</span>` : 'Salta'}</button>`}</div></aside>`;
@@ -681,21 +681,33 @@ function gArrow(tab) {
 }
 addEventListener('resize', () => { const a = document.getElementById('gd-arrow'); if (a && a._tab) gArrow(a._tab); });
 document.addEventListener('scroll', e => { const a = document.getElementById('gd-arrow'); if (a && a._tab && e.target && e.target.closest && e.target.closest('.tabs')) gArrow(a._tab); }, true);
+// freccia che indica la casella da cui continuare (segue lo scorrimento della pagina)
+function gPoint(el, txt) {
+  let a = document.getElementById('gd-point');
+  if (!el) { if (a) a.remove(); return; }
+  if (!a) { a = document.createElement('div'); a.id = 'gd-point'; a.className = 'noprint'; a.setAttribute('aria-hidden', 'true'); document.body.appendChild(a); }
+  a.innerHTML = `<span>${esc(txt)}</span><svg viewBox="0 0 34 24" width="34" height="24"><path d="M3 12h28M22 3l9 9-9 9" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  a._el = el; gPointPlace();
+}
+function gPointPlace() { const a = document.getElementById('gd-point'); if (!a || !a._el) return; if (!a._el.isConnected) { a.remove(); return; } const r = a._el.getBoundingClientRect(), top = r.top + r.height / 2, hd = (document.querySelector('header.top') || {}).offsetHeight || 46;
+  a.style.top = top + 'px'; a.style.left = r.left + 'px'; a.style.visibility = top < hd + 120 || top > innerHeight - 10 ? 'hidden' : 'visible'; }
+addEventListener('scroll', gPointPlace, true); addEventListener('resize', gPointPlace);
 function guideAfter() {
-  const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); return; }
+  const g = gGet(); if (!g || g.end || !meet || !isBoss() || !REGIA.includes(R.v)) { gArrow(null); gPoint(null); return; }
   const st = GUIDE[g.step || 0]; if (!st) { gArrow(null); return; }
   // la guida segue la schermata in cui vai: se apri una scheda di un altro passo, la guida passa a quel passo
   // (il primo ancora da finire su quella scheda, altrimenti il primo)
   if (R.v !== st.v && !g.min) { const js = GUIDE.map((x, j) => x.v === R.v ? j : -1).filter(j => j >= 0); if (js.length) { const j = js.find(j => !gDone(GUIDE[j], g)); if (j != null && j !== g.step) { g.step = j; gSet(g); setTimeout(render, 0); return; } } }
   if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
-  document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab'));
+  document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab')); gPoint(null);
   // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
   const nx = GUIDE[(g.step || 0) + 1];
   gArrow(null);
   if (g.min || R.v !== st.v || !st.hl) return;
   // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
-  const sel = Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) ? null : st.hl);
-  const e = sel && document.querySelector(sel); if (e) e.classList.add('gd-hl');
+  const sel = typeof st.hl === 'function' ? null : Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) && !st.keep ? null : st.hl);
+  const e = typeof st.hl === 'function' ? st.hl() : sel && document.querySelector(sel);
+  if (e) { const box = e.closest('td') || e; box.classList.add('gd-hl'); if (st.ptr) gPoint(box, st.ptr); }
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
