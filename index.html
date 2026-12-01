@@ -1149,7 +1149,10 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .at th.sl .selw{font-weight:inherit}
 
 /* speaker in Gara: una riga sotto i comandi */
-.r-gara .st-grid{grid-template-areas:"who kg bar clk" "ctl ctl bar clk" "spk spk bar clk"}
+.r-gara .st-grid{grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;grid-template-areas:"wk bar clk" "ctl bar clk" "spk bar clk"}
+.r-gara .st-wk{grid-area:wk;display:flex;align-items:center;gap:26px;min-width:0}
+.r-gara .st-wk .st-who{min-width:0}
+.r-gara .st-wk .kg{flex:none}
 .spk-mini{grid-area:spk;font-size:15px;line-height:1.4;color:#c9cbcf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spk-mini b{color:#f4f3ef;font-weight:700}
 .spk-mini span{font-weight:400}
@@ -1190,6 +1193,10 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .at-scroll{max-height:calc(100vh - var(--at-top,230px) - 12px);overflow:auto;border-radius:8px}
 .at-scroll .at thead th{position:sticky;top:0;z-index:3;background:var(--head,#f4f3ef)}
 .at-scroll .at thead th.sl{z-index:5;left:0}
+.at-imp{display:inline-flex;gap:8px;margin-left:6px}
+.at-imp button{min-height:32px;height:32px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600}
+.imp-empty{margin-top:14px}.imp-empty h3{margin:0 0 6px}
+#det-lc.drop{outline:2px dashed #d7262b;outline-offset:4px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
