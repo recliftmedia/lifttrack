@@ -1260,6 +1260,15 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 /* elenchi a discesa: stessa freccia ovunque, centrata in altezza e staccata dal bordo */
 select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:10px 10px;padding-right:26px}
 .at select:not([multiple]):not([size]){padding-right:20px;background-position:right 5px center}
+
+/* Staff: caselle dei nomi senza riquadro (appare passando sopra o scrivendo); "+ Aggiungi orario" solo al passaggio */
+.org-t td>input[data-org],.org-t td>input[data-org]:placeholder-shown{border:1px solid transparent!important;background:transparent!important}
+.org-t tr:hover td>input[data-org]{border-color:var(--line)!important}
+.org-t td>input[data-org]:not(:placeholder-shown){border-color:transparent!important}
+.org-t td>input[data-org]:focus{border:1.5px solid #d7262b!important;background:var(--bg,#fff)!important}
+.org-t td.org-tm .org-add{visibility:hidden}
+.org-t td.org-tm:hover .org-add,.org-t td.org-tm:focus-within .org-add{visibility:visible}
+@media (hover:none){.org-t td.org-tm .org-add{visibility:visible}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
