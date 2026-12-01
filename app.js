@@ -663,10 +663,10 @@ const GUIDE = [
   { v: 'programma', t: 'Sessioni, gruppi e orari', d: 'Premi Proponi orari: RecMeet divide gli atleti in sessioni e gruppi e prepara la timetable con pesate e alzate. Sposta i gruppi o cambia gli orari se serve, poi premi Applica.', ok: gSessOk, hl: '[data-act=pzopen]' },
   { v: 'atleti', t: 'Sorteggio dei cartellini', d: 'Il numero di cartellino decide l’ordine di pesata e, a parità di peso, l’ordine di alzata (regolamento IPF). Premi Sorteggia cartellini: ogni atleta riceve un numero diverso.', ok: () => S.lifters.length > 0 && S.lifters.every(l => l.lot != null && l.lot !== ''), hl: '[data-act=lotdraw]' },
   { v: 'staff', t: 'Staff', d: 'Assegna le persone ai ruoli di ogni sessione e dai a ogni ruolo il suo orario (scegli un’attività della timetable o scrivi inizio e fine). Completa almeno un ruolo per andare avanti.', ok: gStaffOk, keep: true, doneTxt: 'Hai completato un ruolo con nome e orario. Puoi fare lo stesso adesso per tutti gli altri membri dello staff, oppure farlo più tardi e proseguire con la guida.', hl: gStaffHl },
-  { v: 'giudici', t: 'Giudici', d: 'Scegli il PIN e manda ai tre arbitri il link della loro postazione: votano dal telefono e le luci arrivano subito su tabellone e regia.', ok: 'visit' },
-  { v: 'stampe', t: 'Stampe', d: 'Stampa quello che serve il giorno della gara: nomination e gruppi, fogli di pesata, controllo attrezzatura, giuria e cartellini.', ok: 'visit' },
-  { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', ok: 'visit' },
-  { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata, poi qui scegli il gruppo e premi Avvia. Valida (G) e Nulla (N) registrano le decisioni; Annulla torna indietro.', ok: 'visit' }
+  { v: 'giudici', t: 'Giudici', d: 'Scegli il PIN e manda ai tre arbitri il link della loro postazione: votano dal telefono e le luci arrivano subito su tabellone e regia.', hl: () => { const e = document.querySelector('.stf-b [data-act=copy]'); return e ? { el: e, ph: 'Copia i 3 link con il PIN e mandali ai giudici, per esempio su WhatsApp' } : null; }, ok: 'visit' },
+  { v: 'stampe', t: 'Stampe', d: 'Stampa quello che serve il giorno della gara: nomination e gruppi, fogli di pesata, controllo attrezzatura, giuria e cartellini.', hl: () => { const e = document.querySelector('[data-act=print]'); return e ? { el: e, ph: 'Scegli il foglio qui sopra, controlla l’anteprima e premi Stampa / Salva PDF' } : null; }, ok: 'visit' },
+  { v: 'schermi', t: 'Schermi e diretta', d: 'Apri il tabellone sul maxischermo e copia in OBS i link degli overlay per la diretta streaming.', hl: () => { const e = document.querySelector('a.ap-btn[href$="/tabellone"]'); return e ? { el: e, ph: 'Apri il tabellone sul computer del maxischermo. Per la diretta copia in OBS i link degli overlay qui sopra' } : null; }, ok: 'visit' },
+  { v: 'gara', t: 'Pronti per la gara', d: 'Il giorno della gara inserisci peso corporeo e aperture dopo la pesata, poi qui scegli il gruppo e premi Avvia. Valida (G) e Nulla (N) registrano le decisioni; Annulla torna indietro.', ok: 'visit', hl: () => { const e = document.querySelector('#sel-flight'); return e ? { el: e, ph: 'Scegli il gruppo che sale in pedana, poi chiama l’atleta e premi Avvia per far partire il minuto' } : null; } }
 ];
 const gDone = (st, g) => st.ok === 'visit' ? !!(g.seen || {})[st.v] : !!st.ok();
 function guidePanel() {
@@ -701,7 +701,8 @@ function gPoint(el, txt) {
 }
 function gPointPlace() { const a = document.getElementById('gd-point'); if (!a || !a._el) return; if (!a._el.isConnected) { a.remove(); return; } const r = a._el.getBoundingClientRect(), hd = (document.querySelector('header.top') || {}).offsetHeight || 46;
   a.style.top = (r.bottom + 8) + 'px'; a.style.left = Math.max(8, r.left + 4) + 'px';
-  a.style.visibility = r.top < hd + 120 || r.bottom > innerHeight - 40 || (gPointEl && document.activeElement === gPointEl) ? 'hidden' : 'visible'; }
+  const cs = getComputedStyle(document.documentElement), lim = a._el.closest('.org-t') ? (parseFloat(cs.getPropertyValue('--org-top')) || 120) + (parseFloat(cs.getPropertyValue('--org-th')) || 34) : hd;
+  a.style.visibility = r.top < lim - 2 || r.bottom > innerHeight - 40 || (gPointEl && document.activeElement === gPointEl) ? 'hidden' : 'visible'; }
 document.addEventListener('focusin', gPointPlace); document.addEventListener('focusout', () => setTimeout(gPointPlace, 0));
 addEventListener('scroll', gPointPlace, true); addEventListener('resize', gPointPlace);
 function guideAfter() {
@@ -710,7 +711,6 @@ function guideAfter() {
   // la guida segue la schermata in cui vai: se apri una scheda di un altro passo, la guida passa a quel passo
   // (il primo ancora da finire su quella scheda, altrimenti il primo)
   if (R.v !== st.v && !g.min) { const js = GUIDE.map((x, j) => x.v === R.v ? j : -1).filter(j => j >= 0); if (js.length) { const j = js.find(j => !gDone(GUIDE[j], g)); if (j != null && j !== g.step) { g.step = j; gSet(g); setTimeout(render, 0); return; } } }
-  if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
   document.querySelectorAll('.gd-hl,.gd-tab').forEach(e => e.classList.remove('gd-hl', 'gd-tab')); gPoint(null);
   // passo finito: una freccia indica la scheda del passo successivo (oltre al pulsante Avanti della guida)
   const nx = GUIDE[(g.step || 0) + 1];
@@ -720,6 +720,9 @@ function guideAfter() {
   const sel = typeof st.hl === 'function' ? null : Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) && !st.keep ? null : st.hl);
   const hr = typeof st.hl === 'function' ? st.hl() : null, e = hr ? hr.el : sel && document.querySelector(sel);
   if (e) { const box = e.closest('td') || e; box.classList.add('gd-hl'); if (hr && hr.ph) { gPoint(box, hr.ph); gPointEl = e.tagName === 'INPUT' ? e : null; } }
+  // nei passi "da vedere" (giudici, stampe, schermi, gara) il passo è fatto quando usi il pulsante indicato
+  if (e && st.ok === 'visit' && !(g.seen || {})[st.v]) { const mark = () => { const g2 = gGet() || {}; g2.seen = Object.assign({}, g2.seen, { [st.v]: 1 }); gSet(g2); setTimeout(render, 50); };
+    e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'click', mark, { once: true }); }
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
