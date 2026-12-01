@@ -125,6 +125,9 @@ const remMs = () => Math.max(0, S.clock.run ? S.clock.end - Date.now() : S.clock
 const clk = r => { const s = Math.ceil(r / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const showOn = () => !!(S.show && Date.now() - S.show.t < 9000);
 // timer di pausa (tra le alzate, premiazioni…)
+// testi per gli schermi durante la pausa: per il tempo di compensazione dicono cos'è e quale giro riprende
+const brkTitle = b => b.comp ? 'Tempo di compensazione' : 'La gara inizierà tra';
+const brkNext = b => b.comp && b.rnd ? `${b.rnd}° giro di ${LN[b.cL || S.cur.lift].toLowerCase()}` : '';
 const brk = () => Object.assign({ on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, S.brk || {});
 const brkMs = () => { const b = brk(); return Math.max(0, b.run ? b.end - Date.now() : b.rem); };
 const clkL = r => { const s = Math.ceil(r / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
@@ -425,7 +428,7 @@ function compTime(c, L) {
   const n = S.lifters.filter(l => !l.absent && (l.flight || '1-1') === F && l[L].some(a => a.w != null)).length;
   if (n >= 6 || n < 1) return;
   const m = n >= 5 ? 1 : n === 4 ? 2 : 3, r = m * 60000;
-  S.brk = Object.assign(brk(), { on: true, run: true, end: Date.now() + r, dur: r, label: `Tempo di compensazione · ${n} ${n === 1 ? 'atleta' : 'atleti'} nel gruppo`, comp: true, lab0: brk().comp ? brk().lab0 : brk().label });
+  S.brk = Object.assign(brk(), { on: true, run: true, end: Date.now() + r, dur: r, label: 'Tempo di compensazione', comp: true, cn: n, rnd: c.n + 2, cL: L, lab0: brk().comp ? brk().lab0 : brk().label });
   setTimeout(() => toast(`Fine del ${c.n + 1}° giro con ${n} ${n === 1 ? 'atleta' : 'atleti'}: parte il tempo di compensazione di ${m} minut${m === 1 ? 'o' : 'i'} (regolamento IPF).`), 0);
 }
 function decide(good, lights) {
@@ -1210,7 +1213,7 @@ function plateGroups(w) {
 // riga del successivo con i dischi, in basso minuto e luci grandi con il cartellino sotto
 function vTab() {
   const b = brk();
-  if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>La gara inizierà tra</span><b data-brk-clock>${clkL(brkMs())}</b>${nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
+  if (b.on) return `${backLink()}<div class="tb tb-brk"><div class="tb-h"><span>${esc(S.meet.name)}</span><span></span></div><div class="brk-big"><span>${brkTitle(b)}</span><b data-brk-clock>${clkL(brkMs())}</b>${b.comp ? `<p>Gruppo di ${b.cn} atleti · poi ${esc(brkNext(b))}</p>` : nextLabel() ? `<p>A seguire: ${esc(nextLabel())}</p>` : ''}</div></div>`;
   const s = subject(), q = queue(), L = S.cur.lift;
   if (!s) return `${backLink()}<div class="tb"><div class="tb-done">${S.lifters.length ? 'In attesa del prossimo gruppo' : esc(S.meet.name)}</div></div>`;
   const nx = q.find(x => x.l.id !== s.l.id);
@@ -1419,10 +1422,10 @@ function vSpeaker() {
   const resume = nb ? ART[nb[0]] : null;
   // gruppo appena cominciato dopo la fine del precedente: si annuncia l'intervallo
   const fresh = c && !S.lifters.some(l => (l.flight || '1-1') === F && !l.absent && (l[L] || []).some(a => a.r != null)) && blocks().findIndex(([x, y]) => x === L && y === F) > 0;
-  const head = `<header class="spk-h"><div><span class="spk-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]}</b></div>${b.on ? `<div class="spk-clk brk"><small>La gara inizierà tra</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="spk-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
+  const head = `<header class="spk-h"><div><span class="spk-meet"><span class="ch-logo">${LOGO}</span>${esc(S.meet.name)}</span><b>${LN[L]}</b></div>${b.on ? `<div class="spk-clk brk"><small>${brkTitle(b)}</small><span data-brk-clock>${clkL(brkMs())}</span></div>` : c ? `<div class="spk-clk ${S.clock.run ? 'run' : ''}"><small>${S.clock.run ? 'Tempo in corso' : 'Minuto'}</small><span data-clock>${clk(remMs())}</span></div>` : ''}</header>`;
   let body;
   if (b.on || !c) {
-    const msg = resume ? `Il gruppo è terminato. Ci saranno ${brkMin} minuti di intervallo, poi la gara riprenderà con ${resume}.` : 'La gara è terminata. A breve le premiazioni.';
+    const msg = b.on && b.comp ? `Tempo di compensazione: il gruppo ha ${b.cn} atleti, quindi prima del ${esc(brkNext(b))} ${Math.round((b.dur || 0) / 60000) === 1 ? 'c’è 1 minuto' : `ci sono ${Math.round((b.dur || 0) / 60000)} minuti`} di attesa, come prevede il regolamento IPF.` : resume ? `Il gruppo è terminato. Ci saranno ${brkMin} minuti di intervallo, poi la gara riprenderà con ${resume}.` : 'La gara è terminata. A breve le premiazioni.';
     body = `<section class="spk-say"><p class="spk-l now">${msg}</p>${c ? `<p class="spk-l">Si prepari ${who(c)}</p>` : ''}${q[1] ? `<p class="spk-l dim">A seguire ${who(q[1])}</p>` : ''}</section>`;
   } else {
     body = `<section class="spk-say">${fresh ? `<p class="spk-l ann">Il gruppo precedente è terminato: dopo ${brkMin} minuti di intervallo la gara riprende con ${ART[L]}.</p>` : ''}
@@ -1436,7 +1439,7 @@ function vOvTimer() {
   const b = brk(); if (!b.on) return '';
   const nb = queue()[0] ? [S.cur.lift, S.cur.flight] : nextBlock();
   const pct = b.dur ? Math.max(0, Math.min(100, brkMs() / b.dur * 100)) : 100;
-  return `<div class="ovt"><b data-brk-clock>${clkL(brkMs())}</b><i class="ovt-bar"><i data-brk-bar style="width:${pct.toFixed(1)}%"></i></i><span>A seguire: ${nb ? esc(LN[nb[0]]) : 'Premiazioni'}</span></div>`;
+  return `<div class="ovt ${b.comp ? 'comp' : ''}">${b.comp ? '<small class="ovt-k">Tempo di compensazione</small>' : ''}<b data-brk-clock>${clkL(brkMs())}</b><i class="ovt-bar"><i data-brk-bar style="width:${pct.toFixed(1)}%"></i></i><span>${b.comp ? `A seguire: ${esc(brkNext(b))}` : `A seguire: ${nb ? esc(LN[nb[0]]) : 'Premiazioni'}`}</span></div>`;
 }
 function vJudge(seat) {
   const pos = ['', 'laterale sinistro', 'centrale', 'laterale destro'][seat];
