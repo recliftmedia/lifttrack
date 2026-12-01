@@ -1388,6 +1388,9 @@ select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;backg
 @keyframes gdhl{0%,100%{outline-offset:3px;outline-color:rgba(215,38,43,1)}50%{outline-offset:7px;outline-color:rgba(215,38,43,.35)}}
 @media print{.gd,.gd-pill{display:none!important}}
 body:has(.modal) .gd,body:has(.modal) .gd-pill{display:none}
+
+.info-i{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:4px;border-radius:50%;border:1.5px solid var(--mute);color:var(--mute);font:italic 700 11px/1 Georgia,serif;cursor:help;vertical-align:middle;user-select:none}
+.info-i:hover,.info-i:focus{border-color:var(--ink,#111);color:var(--ink,#111);outline:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
