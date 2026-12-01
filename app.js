@@ -628,7 +628,7 @@ const gGet = () => { try { return JSON.parse(localStorage.getItem(GKEY()) || 'nu
 const gSet = g => { try { if (g) localStorage.setItem(GKEY(), JSON.stringify(g)); else localStorage.removeItem(GKEY()); } catch {} };
 const gSessOk = () => { const ss = orgSess(); return ss.length > 0 && S.lifters.length > 0 && ss.every(n => { const i = sessInfo(n); return i.date && i.start; }); };
 const GUIDE = [
-  { v: 'impostazioni', t: 'Dati della gara', d: 'Scrivi la data e il luogo e scegli la specialità: powerlifting completo, solo panca o solo stacco. Il nome l’hai già scelto.', ok: () => !!(S.meet.date && S.meet.place), hl: '#m-date' },
+  { v: 'impostazioni', t: 'Dati della gara', d: 'Scrivi la data e il luogo e scegli la specialità: powerlifting completo, solo panca o solo stacco. Il nome l’hai già scelto.', ok: () => !!(S.meet.date && S.meet.place), hl: [['#m-date', () => !!S.meet.date], ['#m-place', () => !!S.meet.place]] },
   { v: 'atleti', t: 'Atleti iscritti', d: 'Importa le nomination con il pulsante Importa (LiftingCast, OpenPowerlifting, foglio IPF o Excel) oppure aggiungi gli atleti uno a uno. Controlla sesso, categoria di peso e divisione.', ok: () => S.lifters.length > 0, hl: '[data-act=impopen], .imp-f' },
   { v: 'programma', t: 'Sessioni, gruppi e orari', d: 'Premi Proponi orari: RecMeet divide gli atleti in sessioni e gruppi e prepara la timetable con pesate e alzate. Sposta i gruppi o cambia gli orari se serve, poi premi Applica.', ok: gSessOk, hl: '[data-act=pzopen]' },
   { v: 'atleti', t: 'Sorteggio dei cartellini', d: 'Il numero di cartellino decide l’ordine di pesata e, a parità di peso, l’ordine di alzata (regolamento IPF). Premi Sorteggia cartellini: ogni atleta riceve un numero diverso.', ok: () => S.lifters.length > 0 && S.lifters.every(l => l.lot != null && l.lot !== ''), hl: '[data-act=lotdraw]' },
@@ -656,7 +656,10 @@ function guideAfter() {
   const st = GUIDE[g.step || 0]; if (!st) return;
   if (st.ok === 'visit' && R.v === st.v && !(g.seen || {})[st.v]) { g.seen = Object.assign({}, g.seen, { [st.v]: 1 }); gSet(g); }
   document.querySelectorAll('.gd-hl').forEach(e => e.classList.remove('gd-hl'));
-  if (!g.min && R.v === st.v && st.hl && !gDone(st, g)) { const e = document.querySelector(st.hl); if (e) e.classList.add('gd-hl'); }
+  if (g.min || R.v !== st.v || !st.hl) return;
+  // il riquadro rosso va sul primo dato ancora da inserire: avanza quando lo riempi, torna indietro se lo cancelli
+  const sel = Array.isArray(st.hl) ? (st.hl.find(([, ok]) => !ok()) || [])[0] : (gDone(st, g) ? null : st.hl);
+  const e = sel && document.querySelector(sel); if (e) e.classList.add('gd-hl');
 }
 function topbar(tabs) {
   return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}" title="${esc(stat)}"><span class="stat-t">${esc(stat)}</span></span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user"><span class="user-em" title="${esc(isAnon() ? 'Staff' : session.user.email)}">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}</span>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}<button data-act="logout">Esci</button></span>` : ''}</header>`;
