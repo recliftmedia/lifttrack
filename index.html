@@ -1470,6 +1470,15 @@ body:has(.modal) #gd-point{display:none}
 .pr-note{margin:0 auto;max-width:720px}
 .pr-docs button:not(.on){color:var(--ink,#111)!important;opacity:.75}.pr-docs button:not(.on):hover{opacity:1}
 .r-stampe .pdoc{margin-left:auto!important;margin-right:auto!important}
+
+/* stampa: font di sistema al posto di Inter (variabile), che nei PDF diventa un font "Type 3" con spaziature e
+   grassetti sbagliati in anteprima e in Anteprima/Acrobat; l'anteprima a schermo usa lo stesso font della stampa */
+.pdoc,.pdoc *,.org-pr,.org-pr *{font-family:Arial,'Helvetica Neue',Helvetica,'Liberation Sans',sans-serif!important;font-optical-sizing:none;font-variation-settings:normal;letter-spacing:normal}
+@media print{body,body *{font-family:Arial,'Helvetica Neue',Helvetica,'Liberation Sans',sans-serif!important;font-optical-sizing:none!important;font-variation-settings:normal!important}}
+
+.jt th{white-space:normal;line-height:1.15;vertical-align:middle}
+@media print{.psec.jury .jt{width:calc(100% - 2px)}}
+@media print{.pt,.org-pr table,.pga-t{width:calc(100% - 2px)!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
