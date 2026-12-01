@@ -1191,7 +1191,7 @@ function vProg() {
 // 14 atleti (IPF: obbligatori da 15), le categorie piccole si uniscono a quella vicina, pesata da 2 ore a 30 minuti prima
 let pz = null;
 const PZ_T = ['09:00', '14:30', '19:00'];
-const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 2, t: PZ_T.slice(), max: 12, min: 10, gps: 2, sec: 55, order: 'FM', sep: false });
+const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 3, auto: true, gap: 30, last: '21:00', t: PZ_T.slice(), max: 12, min: 10, gps: 2, sec: 55, order: 'FM', sep: false });
 const pzTot = l => evs().reduce((s, L) => s + (+((l[L] || [])[0] || {}).w || 0), 0);
 const pzWc = w => { const s = String(w || ''); return parseFloat(s) + (s.endsWith('+') ? 0.5 : 0); };
 const pzSlot = t => { const h = hm(t); return h == null ? '' : h < 720 ? 'Mattina' : h < 1080 ? 'Pomeriggio' : 'Sera'; };
@@ -1228,11 +1228,19 @@ function pzCompute(p) {
     b.gs.forEach(g => cur.gs.push(g)); cur.sx.add(b.sx);
   });
   // 5. orari: sessioni per giorno, pesata da 2 ore a 30 minuti prima (IPF 5), stima della durata
-  const spd = Math.max(1, Math.min(3, +p.spd || 2)), d0 = new Date((p.date || S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00'), A = evs().length;
-  const out = ss.map((s, i) => { const day = Math.floor(i / spd), sl = i % spd, dt = new Date(d0); dt.setDate(dt.getDate() + day);
-    const st = hm(p.t[sl] || PZ_T[sl]), N = s.gs.reduce((a, g) => a + g.length, 0), per = Math.round(N * 3 * (+p.sec || 55) / 60), br = s.gs.length > 1 ? 10 : 20;
-    const lifts = evs().map((L, j) => ({ L, a: st + j * (per + br), b: st + j * (per + br) + per }));
-    return { n: i + 1, day, sl, date: dt.toISOString().slice(0, 10), start: st, weigh: [st - 120, st - 30], N, lifts, end: lifts[A - 1].b, gs: s.gs, br }; });
+  // automatici: ogni sessione parte dopo la fine stimata della precedente più la pausa (al quarto d'ora); al massimo
+  // p.spd sessioni al giorno e l'ultima deve finire entro p.last, altrimenti si passa al giorno dopo
+  const spd = Math.max(1, Math.min(3, +p.spd || 3)), d0 = new Date((p.date || S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00'), A = evs().length;
+  const first = hm(p.t[0]) ?? 540, last = hm(p.last) ?? 1260, q15 = x => Math.ceil(x / 15) * 15;
+  let day = 0, k = 0, prevEnd = null;
+  const out = ss.map((s, i) => {
+    const N = s.gs.reduce((a, g) => a + g.length, 0), per = Math.round(N * 3 * (+p.sec || 55) / 60), br = s.gs.length > 1 ? 10 : 20, dur = A * per + (A - 1) * br;
+    let st;
+    if (p.auto) { st = k ? q15(prevEnd + (+p.gap || 0)) : first; if (k && (k >= spd || st + dur > last)) { day++; k = 0; st = first; } }
+    else { if (k >= spd) { day++; k = 0; } st = hm(p.t[k] || PZ_T[k]); }
+    const sl = k, dt = new Date(d0); dt.setDate(dt.getDate() + day); k++;
+    const lifts = evs().map((L, j) => ({ L, a: st + j * (per + br), b: st + j * (per + br) + per })); prevEnd = lifts[A - 1].b;
+    return { n: i + 1, day, sl, date: dt.toISOString().slice(0, 10), start: st, weigh: [st - 120, st - 30], N, lifts, end: prevEnd, gs: s.gs, br }; });
   const warns = [];
   out.forEach((s, i) => { const nx = out[i + 1]; if (nx && nx.day === s.day && s.end > nx.start) warns.push(`La sessione ${s.n} finisce verso le ${mh(s.end)}, dopo l’inizio della sessione ${nx.n} (${mh(nx.start)}): togli una sessione al giorno, sposta l’orario o metti meno gruppi per sessione.`); if (s.start == null) warns.push(`Manca l’orario di inizio per la sessione ${s.n}.`); });
   out.forEach(s => s.gs.forEach((g, j) => { if (g.length < 6) warns.push(`Sessione ${s.n}, gruppo ${j + 1}: ${g.length} ${g.length === 1 ? 'atleta' : 'atleti'}. Con meno di 6 atleti c’è il tempo di compensazione IPF.`); }));
@@ -1246,8 +1254,9 @@ function pzModal() {
   const tin = i => `<label>${i + 1}ª sessione · inizio<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-t${i}" data-pz="t${i}" value="${esc(p.t[i] || '')}"></label>`;
   const nf = (k, lab, mn, mx, tip) => `<label title="${esc(tip)}">${lab}<input type="number" id="pz-${k}" data-pz="${k}" min="${mn}" max="${mx}" value="${esc(p[k])}"></label>`;
   const opts = `<div class="pz-o"><label>Primo giorno<input type="date" id="pz-date" data-pz="date" value="${esc(p.date)}"></label>
-    <label>Sessioni al giorno<select id="pz-spd" data-pz="spd">${[1, 2, 3].map(n => `<option value="${n}" ${+p.spd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    ${Array.from({ length: +p.spd }, (_, i) => tin(i)).join('')}
+    <label>Sessioni al giorno, al massimo<select id="pz-spd" data-pz="spd">${[1, 2, 3].map(n => `<option value="${n}" ${+p.spd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="pz-ck"><input type="checkbox" id="pz-auto" data-pz="auto" ${p.auto ? 'checked' : ''}>Orari automatici, una sessione dopo l’altra</label>
+    ${p.auto ? `<label>Inizio della prima sessione<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-t0" data-pz="t0" value="${esc(p.t[0] || '')}"></label>${nf('gap', 'Pausa tra le sessioni (minuti)', 0, 180, 'Dalla fine stimata di una sessione all’inizio della successiva; l’orario si arrotonda al quarto d’ora')}<label title="Se una sessione finirebbe più tardi, passa al giorno dopo">Ultima sessione finisce entro<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-last" data-pz="last" value="${esc(p.last || '')}"></label>` : Array.from({ length: +p.spd }, (_, i) => tin(i)).join('')}
     ${nf('max', 'Atleti per gruppo, al massimo', 6, 14, 'Il regolamento IPF rende obbligatori i gruppi da 15 atleti: il massimo qui è 14')}
     ${nf('gps', 'Gruppi per sessione', 1, 6, 'Quanti gruppi alzano nella stessa sessione, uno dopo l’altro su ogni alzata')}
     ${nf('min', 'Categoria piccola sotto', 2, 14, 'Una categoria con meno atleti di questo numero si unisce in un gruppo con la categoria vicina (es. 120+ con i 120 più leggeri)')}
@@ -1665,7 +1674,7 @@ document.addEventListener('change', e => {
   }
   else if (d.cf !== undefined && t.tagName === 'SELECT') { cf[d.cf] = t.value; render(); }
   else if (d.pr !== undefined) { pr[d.pr] = t.value; render(); }
-  else if (d.pz && pz) { const k = d.pz; if (k[0] === 't' && k.length === 2) { const z = normTime(t.value); if (z === null) { toast('Orario non valido: scrivi per esempio 9:30 o 0930'); } else if (z) pz.t[+k[1]] = z; } else if (k === 'sep') pz.sep = t.checked; else if (k === 'date' || k === 'order') pz[k] = t.value; else { const lim = { spd: [1, 3], max: [6, 14], gps: [1, 6], min: [2, 14], sec: [30, 120] }[k], v = Math.round(num(t.value) ?? pz[k]); pz[k] = Math.max(lim[0], Math.min(lim[1], v)); } render(); }
+  else if (d.pz && pz) { const k = d.pz; if (k[0] === 't' && k.length === 2) { const z = normTime(t.value); if (z === null) { toast('Orario non valido: scrivi per esempio 9:30 o 0930'); } else if (z) pz.t[+k[1]] = z; } else if (k === 'last') { const z = normTime(t.value); if (z === null) toast('Orario non valido: scrivi per esempio 21:00'); else if (z) pz.last = z; } else if (k === 'sep' || k === 'auto') pz[k] = t.checked; else if (k === 'date' || k === 'order') pz[k] = t.value; else { const lim = { spd: [1, 3], max: [6, 14], gps: [1, 6], min: [2, 14], sec: [30, 120], gap: [0, 180] }[k], v = Math.round(num(t.value) ?? pz[k]); pz[k] = Math.max(lim[0], Math.min(lim[1], v)); } render(); }
   else if (d.mb) { mutate(() => { S.meet[d.mb] = d.inv ? !t.checked : t.checked; }); }
   else if (d.psref) { const [n, k] = d.psref.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
   else if (d.ps) { const [n, k] = d.ps.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
