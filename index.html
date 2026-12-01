@@ -1249,6 +1249,11 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .pz-l{font-size:12px;color:var(--mute);margin:6px 0 0}
 .pz-f{gap:8px;align-items:center;position:sticky;bottom:-18px;background:var(--card);padding:10px 0 4px}
 .pz-f .note{flex:1;margin:0;font-size:12px}
+
+/* torna all'elenco delle gare (solo organizzatore) */
+.top-back{display:inline-flex;align-items:center;gap:5px;padding:6px 11px 6px 8px;border:1px solid rgba(255,255,255,.22);border-radius:9px;color:var(--chalk);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
+.top-back:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
+@media print{.top-back{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>

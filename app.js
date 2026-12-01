@@ -616,7 +616,7 @@ const backLink = () => '';
 
 /* ---------- schermate ---------- */
 function topbar(tabs) {
-  return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
+  return `<header class="top"><a class="brand" href="/" aria-label="RecMeet, pagina iniziale">${LOGO}</a>${meet && isBoss() ? `<a class="top-back" href="/" title="Torna all’elenco delle tue gare per aprirne un’altra"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Le mie gare</a>` : ''}${tabs || '<span style="flex:1"></span>'}${meet ? `<span id="stat" class="stat ${statOk ? 'ok' : ''}">${esc(stat)}</span>` : ''}${session && !(isAnon() && !(meet && meet.staff)) ? `<span class="user">${isAnon() ? 'Staff' : esc(session.user.email) + (meet && meet.staff ? ' · staff' : '')}<button data-act="logout">Esci</button></span>` : ''}</header>`;
 }
 function shell(inner) {
   const T = [['gara', 'Gara'], ['atleti', 'Atleti'], ['classifiche', 'Classifiche'], ['schermi', 'Schermi'], ['giudici', 'Giudici'], ['stampe', 'Stampe'], ['programma', 'Timetable'], ['staff', 'Staff'], ['impostazioni', 'Impostazioni']];
