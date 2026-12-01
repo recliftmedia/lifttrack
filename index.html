@@ -1432,6 +1432,23 @@ body:has(.modal) #gd-point{display:none}
 .org-t td.gd-ph{background:color-mix(in srgb,#d7262b 6%,transparent)}
 .org-t td.gd-ph>input[data-org]:focus::placeholder{color:transparent!important}
 .org-t td.org-tm.gd-hl .org-add{visibility:visible!important}
+
+/* programma gara per gli atleti (anteprima e stampa) */
+.pga{font-family:var(--f)}
+.pga-h1{background:#111;color:#fff;text-align:center;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;font-size:15px}
+.pga-h2{background:#d7262b;color:#fff;text-align:center;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:5px 10px;font-size:12.5px;margin-bottom:14px}
+.pga-d{margin:22px 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.pga-t{width:100%;border-collapse:collapse;font-size:12.5px;border-bottom:2px solid #d7262b}
+.pga-t thead th{color:#d7262b;font-weight:700;text-transform:uppercase;font-size:11px;text-align:left;padding:4px 6px;border-bottom:2px solid #d7262b;background:none!important}
+.pga-t th.c,.pga-t td.c{text-align:center}
+.pga-t td{padding:5px 6px;border-bottom:1px solid var(--line,#ccc);vertical-align:middle}
+.pga-t tr.pga-end td{border-bottom:1px solid #999}
+.pga-s{font-weight:600}.pga-s small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+@media print{
+  .pga-pr{display:block!important}.pga-pr .pga-t td{border-color:#bbb}
+  .pga-h1{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pga-h2{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pga-pr .pga-t{font-size:10pt}.pga-pr .pga-d{font-size:10.5pt}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
