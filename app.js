@@ -695,7 +695,9 @@ const GTOUR = [
   ['[data-act=undo]', 'Annulla', 'Torna indietro di un passo se hai sbagliato, per esempio un esito segnato per errore. Si può premere più volte.'],
   ['[data-act=hold]', 'Cambio chiamata (tasto C)', 'Un atleta sta cambiando peso: schermi e speaker mostrano “non caricare” e il minuto si ferma. Ripremi quando il nuovo peso è scritto.'],
   ['.spk-mini', 'Frase per lo speaker', 'Cosa annunciare: peso caricato e chi è in pedana, chi si prepara e chi viene dopo.'],
-  ['.ap-card.flt', 'Tabella del gruppo', 'Tutti gli atleti del gruppo: qui scrivi i pesi dei tentativi che consegnano al tavolo; ✓ e ✕ segnano un esito a mano.'],
+  ['.ap-card.flt', 'Tabella del gruppo', 'Tutti gli atleti del gruppo: qui scrivi i pesi dei tentativi che consegnano al tavolo.'],
+  ['.ap-card.flt [data-act=res].ok', '✓ Prova valida', 'Accanto a ogni tentativo: segna la prova come valida. Per l’atleta in pedana fa come Valida e accende le luci; sugli altri tentativi serve a correggere o registrare un esito a mano.'],
+  ['.ap-card.flt [data-act=res].ko', '✕ Prova nulla', 'Segna la prova come nulla, come il pulsante Nulla. Se ti sei sbagliato, ricliccalo per togliere l’esito oppure usa Annulla.'],
   ['.ap-card.flt [data-act=pin], .ap-card.flt [data-act=callx]', 'Chiama', 'Porta subito quell’atleta in pedana, fuori dall’ordine di chiamata (per esempio per un errore); poi si torna all’ordine giusto.'],
   ['.ap-card.next', 'Ordine di chiamata', 'Chi alza dopo, nell’ordine del regolamento IPF: peso crescente, a parità il cartellino più basso.'],
   ['.ap-card.brk', 'Pausa', 'Scegli i minuti e premi Avvia: il conto alla rovescia compare su tabellone, overlay e speaker.']
@@ -711,7 +713,7 @@ function gTour(g, rev) {
   gTourPlace();
 }
 function gTourPlace() { const t = document.getElementById('gd-tour'); if (!t || !t._el) return; if (!t._el.isConnected) return; const r = t._el.getBoundingClientRect(), h = t.offsetHeight, w = t.offsetWidth;
-  const below = r.bottom + 12 + h < innerHeight; t.style.top = (below ? r.bottom + 12 : Math.max(56, r.top - h - 12)) + 'px'; t.style.left = Math.min(innerWidth - w - 10, Math.max(10, r.left)) + 'px'; t.classList.toggle('up', !below); }
+  const below = r.bottom + 12 + h < innerHeight; t.style.top = (below ? r.bottom + 12 : Math.max(56, r.top - h - 12)) + 'px'; const L = Math.min(innerWidth - w - 10, Math.max(10, r.left)); t.style.left = L + 'px'; t.style.setProperty('--ax', Math.max(10, Math.min(w - 24, r.left + Math.min(r.width, 40) / 2 - L - 7)) + 'px'); t.classList.toggle('up', !below); }
 addEventListener('scroll', gTourPlace, true); addEventListener('resize', gTourPlace);
 // freccia in sovrimpressione sotto la scheda del passo successivo (fuori dalla barra, che la taglierebbe)
 function gArrow(tab) {
