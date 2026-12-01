@@ -16,6 +16,21 @@ const SUPABASE_KEY = process.env.SUPABASE_KEY || 'sb_publishable_N-5dk3agVsj-rfP
 // (i telefoni chiedono ogni 10 s, 30 s o 2 min: la cache resta più corta dell'intervallo)
 const CACHE = { normal: 3, slow: 25, min: 110 };
 
+// Modalità automatica (predefinita): la velocità segue quello che succede in gara.
+//  - pausa avviata dalla regia      → Lento (30 s)
+//  - nessuna modifica da 20 minuti  → Minimo (2 min): prima dell'inizio, pranzo, fine giornata
+//  - altrimenti                     → Normale (10 s)
+// In automatico la cache resta corta (al massimo 25 s), così quando la gara riparte
+// i telefoni tornano veloci entro pochi secondi dalla loro prossima richiesta.
+// Le gare salvate con "normal" (il vecchio predefinito) sono trattate come automatiche.
+const AUTO_IDLE_MS = 20 * 60000;
+const AUTO_MAX_CACHE = 25;
+function autoMode(state, since) {
+  if (state.brk && state.brk.on) return 'slow';
+  const last = Math.max(+state.upd || 0, Date.parse(since) || 0);
+  return Date.now() - last > AUTO_IDLE_MS ? 'min' : 'normal';
+}
+
 // righe rilette per sicurezza a ogni giro: copre salvataggi arrivati quasi nello stesso istante
 const OVERLAP_MS = 15000;
 // ogni tanto si rilegge tutto da capo, nel caso qualcosa sia sfuggito
@@ -48,7 +63,7 @@ async function readLifters(meetId, h) {
   }
   MEMO.set(meetId, memo);
   if (MEMO.size > 20) MEMO.delete(MEMO.keys().next().value);
-  return memo.rows;
+  return memo;
 }
 
 module.exports = async (req, res) => {
@@ -60,16 +75,20 @@ module.exports = async (req, res) => {
     if (!mr.ok) throw new Error('meets ' + mr.status);
     const [m] = await mr.json();
     if (!m) { res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30'); res.status(404).json({ error: 'Gara non trovata' }); return; }
-    const rows = await readLifters(m.id, h);
+    const memo = await readLifters(m.id, h);
+    const rows = memo.rows;
     const { lifters: old, ...state } = m.state || {};
     let lifters = [...rows.values()].filter(d => d && !d._del);
     // gare create con la prima versione: gli atleti stavano dentro lo stato della gara
     if (!rows.size && Array.isArray(old)) lifters = old;
-    const mode = CACHE[state.pub] ? state.pub : 'normal';
-    res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${CACHE[mode]}, stale-while-revalidate=30`);
+    // Lento e Minimo restano fissi se scelti dalla regia; tutto il resto è automatico
+    const auto = state.pub !== 'slow' && state.pub !== 'min';
+    const mode = auto ? autoMode(state, memo.since) : state.pub;
+    const cache = auto ? Math.min(CACHE[mode], AUTO_MAX_CACHE) : CACHE[mode];
+    res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${cache}, stale-while-revalidate=30`);
     res.status(200).json({
-      id: m.id, slug: m.slug, t: Date.now(), mode,
-      state: { meet: state.meet, cur: state.cur, pub: mode, brk: state.brk, upd: state.upd },
+      id: m.id, slug: m.slug, t: Date.now(), mode, auto,
+      state: { meet: state.meet, cur: state.cur, pub: mode, auto, brk: state.brk, upd: state.upd },
       lifters: lifters.map(slim),
     });
   } catch (e) {

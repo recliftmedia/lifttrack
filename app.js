@@ -26,7 +26,7 @@ const LOGO = '<img src="/recmeet-logo.png" alt="RecMeet" width="113" height="24"
 
 const att3 = () => [0, 1, 2].map(() => ({ w: null, r: null }));
 const lifter = o => Object.assign({ id: uid(), name: '', sex: 'M', eq: 'C', div: 'Open', bw: null, wc: '', awx: [], med: false, card: false, absent: false, lot: null, flight: '1-1', team: '', rackS: '', rackB: '', safB: '', S: att3(), B: att3(), D: att3() }, o);
-const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: '1-1' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'normal', brk: { on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, upd: 0 });
+const blank = name => ({ v: 1, meet: { name: name || 'Nuova gara', date: '', place: '', events: 'SBD' }, lifters: [], cur: { lift: 'S', flight: '1-1' }, clock: { run: false, end: 0, rem: 60000 }, show: null, pub: 'auto', brk: { on: false, label: 'Pausa', run: false, end: 0, rem: 600000 }, upd: 0 });
 function sample(name) {
   const s = blank(name);
   s.meet = { name: name || 'Gara di esempio', date: '', place: '', events: 'SBD' };
@@ -351,12 +351,21 @@ setInterval(() => { if (meet && !live && !pub.on && !document.hidden) resync(); 
 
 /* ---------- classifica pubblica: corsia separata dallo staff ----------
    Il pubblico chiede la classifica a /api/classifica, che risponde dalla cache di Vercel.
-   Intervallo scelto dalla regia (Normale 10 s, Lento 30 s, Minimo 2 min). Se le risposte
+   Intervallo: Automatico (predefinito) oppure Lento 30 s / Minimo 2 min fissi, scelti dalla regia.
+   In automatico decide /api/classifica: Normale 10 s mentre la gara va avanti, Lento durante
+   una pausa, Minimo dopo 20 minuti senza modifiche (vedi autoMode lì e pubAuto qui sotto).
+   Con la pagina nascosta (telefono in tasca, altra scheda) non parte nessuna richiesta:
+   si riprende subito appena torna visibile. Se le risposte
    rallentano o falliscono, ogni spettatore allunga da solo l'intervallo (fino a 12 volte,
    massimo 2 minuti) e lo riaccorcia piano piano quando tutto torna normale. Un margine
    casuale del ±20% evita che tutti i telefoni chiedano nello stesso istante. */
 const PUB = { normal: { ms: 10000, t: 'Normale', d: 'aggiornamento ogni 10 secondi' }, slow: { ms: 30000, t: 'Lento', d: 'ogni 30 secondi' }, min: { ms: 120000, t: 'Minimo', d: 'ogni 2 minuti' } };
 const pubMode = () => PUB[S.pub] ? S.pub : 'normal';
+// scelta della regia: Lento e Minimo fissi, tutto il resto (anche il vecchio "normal") è automatico
+const PUB_SET = { auto: { t: 'Automatico', d: 'veloce mentre si alza, più lento in pausa e a gara ferma' }, slow: PUB.slow, min: PUB.min };
+const pubSet = () => S.pub === 'slow' || S.pub === 'min' ? S.pub : 'auto';
+// stessa regola di autoMode in api/classifica.js, per mostrare alla regia cosa vede il pubblico ora
+const pubAuto = () => brk().on ? 'slow' : Date.now() - Math.max(+S.upd || 0, Date.parse(lastSeen) || 0) > 20 * 60000 ? 'min' : 'normal';
 let pub = { on: false, slug: '', timer: 0, busy: false, mult: 1, at: 0, err: false };
 function pubStart(slug) { pubStop(); pub = { on: true, slug, timer: 0, busy: false, mult: 1, at: 0, err: false }; pubFetch(); }
 function pubStop() { clearTimeout(pub.timer); pub.on = false; pub.timer = 0; }
@@ -553,7 +562,7 @@ const ACT = {
   badj: v => mutate(() => { const b = brk(), r = Math.max(0, brkMs() + (+v) * 60000); S.brk = b.run ? Object.assign(b, { end: Date.now() + r, dur: Math.max(b.dur || 0, r) }) : Object.assign(b, { rem: r, dur: Math.max(b.dur || 0, r) }); }),
   tpreset: () => mutate(() => { S.meet.teamPts = DEF_PTS.slice(); S.meet.teamRest = 1; S.meet.teamMax = 5; }),
   pweye: (v, b) => { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', String(show)); b.setAttribute('aria-label', show ? 'Nascondi password' : 'Mostra password'); b.innerHTML = show ? EYE_OFF : EYE; i.focus(); },
-  pubmode: v => { if (PUB[v]) mutate(() => { S.pub = v; }); },
+  pubmode: v => { if (PUB_SET[v]) mutate(() => { S.pub = v; }); },
   hometab: v => { home.tab = v; home.msg = ''; render(); },
   logout: async () => { await sb.auth.signOut(); },
   orgprint: () => { const t = document.title; document.title = (S.meet.name || 'Gara') + ' - Staff'; window.print(); document.title = t; },
@@ -1253,7 +1262,7 @@ function vSchermi() {
   ];
   return shell(`<div class="ap-page"><header class="ap-head"><h1>Schermi</h1><p>Ogni schermata ha il suo indirizzo. “Apri” la apre in una nuova finestra; “Copia” ti dà il link da incollare in OBS o da mandare.</p></header>
   ${G.map(([t, rows]) => `<h2 class="ap-sec">${t}</h2><ul class="ap-list">${rows.map(([h, ti, d, ic]) => { const js = h.startsWith('giudice/') ? +h.split('/')[1] : 0, hd = js ? seatHolder(js) : null, n = js ? jpres.filter(x => +x.seat === js).length : 0; return `<li><span class="ap-ic">${ic}</span><div class="ap-tx"><b>${ti}${js ? ` <span class="jst ${hd ? 'on' : ''}">${hd ? `collegato da ${Math.max(1, Math.round((Date.now() - hd.t) / 60000))} min${n > 1 ? ` · ${n - 1} in attesa` : ''}` : 'libero'}</span>` : ''}</b><span>${d}</span><code>${esc(full(h))}</code></div><div class="ap-act">${js && hd ? `<button class="ap-btn red" data-act="jkick" data-v="${js}" title="Fa uscire il dispositivo collegato come Giudice ${js}: dovrà reinserire il PIN">Fai uscire</button>` : ''}<button class="ap-btn" data-act="copy" data-v="${esc(full(h))}">Copia</button><a class="ap-btn blue" href="${href(h)}" target="_blank" rel="noopener">Apri ↗</a></div></li>`; }).join('')}</ul>`).join('')}
-  <h2 class="ap-sec">Velocità della classifica pubblica</h2><div class="ap-list ap-pad"><div class="seg ap-seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubMode() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">Ora: <b>${PUB[pubMode()].t}</b>, ${PUB[pubMode()].d}. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale di regia, giudici e overlay. Con molto traffico i telefoni rallentano da soli; Lento e Minimo servono solo per ridurlo ancora.</p></div></div>`);
+  <h2 class="ap-sec">Velocità della classifica pubblica</h2><div class="ap-list ap-pad"><div class="seg ap-seg" role="group" aria-label="Velocità della classifica pubblica">${Object.entries(PUB_SET).map(([k, p]) => `<button data-act="pubmode" data-v="${k}" class="${pubSet() === k ? 'on' : ''}">${p.t}</button>`).join('')}</div><p class="note">${pubSet() === 'auto' ? `Ora: <b>Automatico</b>, in questo momento ${PUB[pubAuto()].d.replace(/^aggiornamento /, '')}${brk().on ? ' (pausa in corso)' : pubAuto() === 'min' ? ' (nessuna modifica da 20 minuti)' : ''}. Ogni 10 secondi mentre si alza, ogni 30 durante una pausa, ogni 2 minuti dopo 20 minuti senza modifiche: appena la gara riparte torna veloce da solo.` : `Ora: <b>${PUB_SET[pubSet()].t}</b>, ${PUB_SET[pubSet()].d}, anche mentre si alza.`} I telefoni con la pagina nascosta non chiedono nulla. Il pubblico legge una copia della classifica dalla cache del sito e non usa le connessioni in tempo reale di regia, giudici e overlay; con molto traffico i telefoni rallentano anche da soli.</p></div></div>`);
 }
 // giudici: PIN, link di ogni postazione da copiare insieme al PIN, chi è collegato
 function vGiudici() {
@@ -1802,8 +1811,10 @@ function vJudge(seat) {
 function pubStatus() {
   if (!pub.on) return '';
   const at = pub.at ? new Date(pub.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
-  const slow = pubMode() !== 'normal' || pub.mult > 1.01;
-  const t = pub.err ? 'Collegamento lento: riprovo tra poco' + (at ? ` · ultimo aggiornamento ${at}` : '') : (at ? `Aggiornato alle ${at}` : '') + (slow ? ' · aggiornamenti rallentati per il molto pubblico' : '');
+  const busy = pub.mult > 1.01, slow = pubMode() !== 'normal' || busy;
+  // in automatico il rallentamento ha un motivo preciso: pausa o gara ferma
+  const why = busy || !S.auto ? ' · aggiornamenti rallentati per il molto pubblico' : pubMode() === 'slow' ? ' · pausa: aggiorno ogni 30 secondi' : pubMode() === 'min' ? ' · gara ferma: aggiorno ogni 2 minuti' : '';
+  const t = pub.err ? 'Collegamento lento: riprovo tra poco' + (at ? ` · ultimo aggiornamento ${at}` : '') : (at ? `Aggiornato alle ${at}` : '') + (slow ? why : '');
   return t ? `<p class="pub-st ${pub.err || slow ? 'slow' : ''}">${esc(t)}</p>` : '';
 }
 // tabellone pubblico di un flight: ordine di chiamata letto dal basso, come in regia
