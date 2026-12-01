@@ -1209,6 +1209,12 @@ th[data-sort]:hover .sbtn,.sbtn.on{display:block}
 .at-imp button:hover{background:#2a2c30}
 .early{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:9px 14px;border-radius:10px;background:#fff4d6;border:1px solid #f2c230;color:#5a4300;font-size:13.5px;font-weight:600}
 .early button{margin-left:auto;min-height:30px;background:#111213;color:#fff;border:0}
+/* Gara: chili a sinistra del blocco atleta */
+.r-gara .st-wk{gap:24px;align-items:center}
+.r-gara .st-wk .kg{order:-1;display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:4px;padding-right:24px;border-right:1px solid #2c2f33;text-align:left}
+.r-gara .st-wk .kg b{grid-column:1;line-height:.95}
+.r-gara .st-wk .kg small{grid-column:2}
+.r-gara .st-wk .kg span{grid-column:1/-1;text-align:left;margin-top:2px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
