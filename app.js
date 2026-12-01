@@ -1191,7 +1191,7 @@ function vProg() {
 // 14 atleti (IPF: obbligatori da 15), le categorie piccole si uniscono a quella vicina, pesata da 2 ore a 30 minuti prima
 let pz = null;
 const PZ_T = ['09:00', '14:30', '19:00'];
-const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 3, auto: true, gap: 15, last: '21:00', t: PZ_T.slice(), max: 14, min: 10, gps: 2, sec: 60, order: 'FM', sep: false });
+const pzDef = () => ({ date: S.meet.date || new Date().toISOString().slice(0, 10), spd: 3, auto: true, gap: 15, last: '21:00', pm: '14:00', mixg: true, t: PZ_T.slice(), max: 14, min: 10, gps: 2, sec: 60, order: 'FM', sep: false });
 const pzTot = l => +l.tot > 0 ? +l.tot : evs().reduce((s, L) => s + (+((l[L] || [])[0] || {}).w || 0), 0);
 const pzWc = w => { const s = String(w || ''); return parseFloat(s) + (s.endsWith('+') ? 0.5 : 0); };
 const pzSlot = t => { const h = hm(t); return h == null ? '' : h < 720 ? 'Mattina' : h < 1080 ? 'Pomeriggio' : 'Sera'; };
@@ -1206,8 +1206,9 @@ function pzCompute(p) {
   const idx = (s, w) => { const a = WC[s] || [], v = pzWc(w); const i = a.findIndex(x => v <= x); return i < 0 ? a.length : i; };
   let units = [...um].map(([k, a]) => { const [eq, sx, wc] = k.split('|'); return { eq, sx, wc, ls: a.slice().sort((x, y) => pzTot(x) - pzTot(y) || (x.lot ?? 999) - (y.lot ?? 999) || bySur(x, y)) }; });
   units.sort((a, b) => (a.eq === b.eq ? 0 : a.eq === 'C' ? -1 : 1) || (p.order === 'mix' ? idx(a.sx, a.wc) - idx(b.sx, b.wc) || sxR(a.sx) - sxR(b.sx) : sxR(a.sx) - sxR(b.sx) || pzWc(a.wc) - pzWc(b.wc)));
-  // 2. categorie piccole (meno di p.min atleti) unite alla vicina dello stesso sesso e attrezzatura (es. 120+ con 120)
-  let bl = units.map(u => [u]); const sz = b => b.reduce((s, u) => s + u.ls.length, 0), same = (a, b) => a[0].eq === b[0].eq && a[0].sx === b[0].sx;
+  // 2. categorie piccole (meno di p.min atleti) unite alla vicina con la stessa attrezzatura (es. 120+ con 120); se
+  // p.mixg è attivo anche donne e uomini possono finire nello stesso gruppo (es. le ultime donne con i primi uomini)
+  let bl = units.map(u => [u]); const sz = b => b.reduce((s, u) => s + u.ls.length, 0), same = (a, b) => a[0].eq === b[0].eq && (p.mixg && !p.sep ? true : a[0].sx === b[0].sx);
   for (let guard = 0; guard < 200; guard++) {
     const i = bl.findIndex((b, j) => sz(b) < p.min && ((bl[j - 1] && same(bl[j - 1], b)) || (bl[j + 1] && same(bl[j + 1], b)))); if (i < 0) break;
     const pv = bl[i - 1] && same(bl[i - 1], bl[i]) ? i - 1 : -1, nx = bl[i + 1] && same(bl[i + 1], bl[i]) ? i + 1 : -1;
@@ -1215,7 +1216,13 @@ function pzCompute(p) {
     bl.splice(a, 2, [...bl[a], ...bl[a + 1]]);
   }
   // 3. gruppi: dentro un blocco prima la categoria più piccola intera, poi le altre; gruppi equilibrati, i più forti alla fine
-  const blocks = bl.map(b => { const us = b.slice().sort((x, y) => x.ls.length - y.ls.length || pzWc(x.wc) - pzWc(y.wc)), all = us.flatMap(u => u.ls), n = all.length, g = Math.max(1, Math.ceil(n / p.max)), base = Math.floor(n / g), ex = n % g, gs = []; let k = 0;
+  // se tutte le categorie del blocco entrano intere nei gruppi, restano intere (es. 69 donne | 76+84+84+ con i 59 uomini)
+  const whole = (b, g) => { const n = sz(b), out = []; let cur = [], cs = 0, left = n;
+    for (const u of b) { const t = left / (g - out.length); if (cur.length && g - out.length > 1 && Math.abs(cs + u.ls.length - t) > Math.abs(cs - t)) { out.push(cur); left -= cs; cur = []; cs = 0; } cur.push(u); cs += u.ls.length; }
+    out.push(cur); return out.length === g && out.every(x => x.reduce((a, u) => a + u.ls.length, 0) <= p.max) ? out.map(x => x.flatMap(u => u.ls)) : null; };
+  const blocks = bl.map(b => { const n = sz(b), g = Math.max(1, Math.ceil(n / p.max)), w = b.length > 1 && g > 1 ? whole(b, g) : null;
+    if (w) return { sx: b[0].sx, eq: b[0].eq, gs: w };
+    const us = b.slice().sort((x, y) => x.ls.length - y.ls.length || pzWc(x.wc) - pzWc(y.wc)), all = us.flatMap(u => u.ls), base = Math.floor(n / g), ex = n % g, gs = []; let k = 0;
     for (let i = 0; i < g; i++) { const c = base + (i >= g - ex ? 1 : 0); gs.push(all.slice(k, k + c)); k += c; }
     return { sx: b[0].sx, eq: b[0].eq, gs }; });
   // 4. sessioni: al massimo p.gps gruppi; una categoria grande si divide su più sessioni (i totali bassi prima)
@@ -1237,15 +1244,19 @@ function pzCompute(p) {
   // p.spd sessioni al giorno e l'ultima deve finire entro p.last, altrimenti si passa al giorno dopo
   const spd = Math.max(1, Math.min(3, +p.spd || 3)), d0 = new Date((p.date || S.meet.date || new Date().toISOString().slice(0, 10)) + 'T12:00:00'), A = evs().length;
   const first = hm(p.t[0]) ?? 540, last = hm(p.last) ?? 1260, q30 = x => Math.ceil(x / 30) * 30;
+  // con 2 sessioni in un giorno la seconda non parte prima di p.pm (14:00); con 3 si stringono i tempi per finire prima
+  const pm = hm(p.pm) ?? 840;
   let day = 0, k = 0, prevEnd = null;
   const out = ss.map((s, i) => {
     const N = s.gs.reduce((a, g) => a + g.length, 0), per = Math.round(N * 3 * (+p.sec || 55) / 60), br = s.gs.length > 1 ? 10 : 20, dur = A * per + (A - 1) * br;
     let st;
     if (p.auto) { st = k ? q30(prevEnd + (+p.gap || 0)) : first; if (k && (k >= spd || st + dur > last)) { day++; k = 0; st = first; } }
     else { if (k >= spd) { day++; k = 0; } st = hm(p.t[k] || PZ_T[k]); }
-    const sl = k, dt = new Date(d0); dt.setDate(dt.getDate() + day); k++;
-    const lifts = evs().map((L, j) => ({ L, a: st + j * (per + br), b: st + j * (per + br) + per })); prevEnd = lifts[A - 1].b;
-    return { n: i + 1, day, sl, date: dt.toISOString().slice(0, 10), start: st, weigh: [st - 120, st - 30], N, lifts, end: prevEnd, gs: s.gs, br }; });
+    const sl = k; k++; prevEnd = st + dur;
+    return { n: i + 1, day, sl, start: st, N, per, br, dur, gs: s.gs }; });
+  if (p.auto) out.forEach((s, i) => { if (s.sl === 1 && !(out[i + 1] && out[i + 1].day === s.day) && s.start < pm) s.start = pm; });
+  out.forEach(s => { const dt = new Date(d0); dt.setDate(dt.getDate() + s.day); s.date = dt.toISOString().slice(0, 10); s.weigh = [s.start - 120, s.start - 30];
+    s.lifts = evs().map((L, j) => ({ L, a: s.start + j * (s.per + s.br), b: s.start + j * (s.per + s.br) + s.per })); s.end = s.lifts[A - 1].b; });
   const warns = [];
   out.forEach((s, i) => { const nx = out[i + 1]; if (nx && nx.day === s.day && s.end > nx.start) warns.push(`La sessione ${s.n} finisce verso le ${mh(s.end)}, dopo l’inizio della sessione ${nx.n} (${mh(nx.start)}): togli una sessione al giorno, sposta l’orario o metti meno gruppi per sessione.`); if (s.start == null) warns.push(`Manca l’orario di inizio per la sessione ${s.n}.`); });
   out.forEach(s => s.gs.forEach((g, j) => { if (g.length < 6) warns.push(`Sessione ${s.n}, gruppo ${j + 1}: ${g.length} ${g.length === 1 ? 'atleta' : 'atleti'}. Con meno di 6 atleti c’è il tempo di compensazione IPF.`); }));
@@ -1261,13 +1272,13 @@ function pzModal() {
   const opts = `<div class="pz-o"><label>Primo giorno<input type="date" id="pz-date" data-pz="date" value="${esc(p.date)}"></label>
     <label>Sessioni al giorno, al massimo<select id="pz-spd" data-pz="spd">${[1, 2, 3].map(n => `<option value="${n}" ${+p.spd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="pz-ck"><input type="checkbox" id="pz-auto" data-pz="auto" ${p.auto ? 'checked' : ''}>Orari automatici, una sessione dopo l’altra</label>
-    ${p.auto ? `<label>Inizio della prima sessione<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-t0" data-pz="t0" value="${esc(p.t[0] || '')}"></label>${nf('gap', 'Pausa tra le sessioni (minuti)', 0, 180, 'Dalla fine stimata di una sessione all’inizio della successiva; l’orario si arrotonda alla mezz’ora')}<label title="Se una sessione finirebbe più tardi, passa al giorno dopo">Ultima sessione finisce entro<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-last" data-pz="last" value="${esc(p.last || '')}"></label>` : Array.from({ length: +p.spd }, (_, i) => tin(i)).join('')}
+    ${p.auto ? `<label>Inizio della prima sessione<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-t0" data-pz="t0" value="${esc(p.t[0] || '')}"></label>${nf('gap', 'Pausa tra le sessioni (minuti)', 0, 180, 'Dalla fine stimata di una sessione all’inizio della successiva; l’orario si arrotonda alla mezz’ora')}<label title="Nei giorni con 2 sessioni la seconda non parte prima di quest’ora; con 3 sessioni si stringono i tempi">Con 2 sessioni, pomeriggio alle<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-pm" data-pz="pm" value="${esc(p.pm || '')}"></label><label title="Se una sessione finirebbe più tardi, passa al giorno dopo">Ultima sessione finisce entro<input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" autocomplete="off" class="tmi" id="pz-last" data-pz="last" value="${esc(p.last || '')}"></label>` : Array.from({ length: +p.spd }, (_, i) => tin(i)).join('')}
     ${nf('max', 'Atleti per gruppo, al massimo', 6, 14, 'Il regolamento IPF rende obbligatori i gruppi da 15 atleti: il massimo qui è 14')}
     ${nf('gps', 'Gruppi per sessione', 1, 6, 'Quanti gruppi alzano nella stessa sessione, uno dopo l’altro su ogni alzata')}
     ${nf('min', 'Categoria piccola sotto', 2, 14, 'Una categoria con meno atleti di questo numero si unisce in un gruppo con la categoria vicina (es. 120+ con i 120 più leggeri)')}
     ${nf('sec', 'Secondi per tentativo (stima)', 30, 120, 'Serve solo a stimare quando finisce la sessione: comprende caricamento e chiamata')}
     <label>Ordine delle categorie<select id="pz-order" data-pz="order"><option value="FM" ${p.order === 'FM' ? 'selected' : ''}>Prima le donne</option><option value="MF" ${p.order === 'MF' ? 'selected' : ''}>Prima gli uomini</option><option value="mix" ${p.order === 'mix' ? 'selected' : ''}>Insieme, per peso</option></select></label>
-    <label class="pz-ck"><input type="checkbox" id="pz-sep" data-pz="sep" ${p.sep ? 'checked' : ''}>Donne e uomini in sessioni diverse</label></div>`;
+    <label class="pz-ck" title="Una categoria piccola può stare nello stesso gruppo con una dell’altro sesso (es. le 69 donne con i 59 uomini)"><input type="checkbox" id="pz-mixg" data-pz="mixg" ${p.mixg && !p.sep ? 'checked' : ''} ${p.sep ? 'disabled' : ''}>Donne e uomini nello stesso gruppo</label><label class="pz-ck"><input type="checkbox" id="pz-sep" data-pz="sep" ${p.sep ? 'checked' : ''}>Donne e uomini in sessioni diverse</label></div>`;
   const dlong = d => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
   const sess = r.out.map(s => `<div class="pz-s"><div class="pz-sh"><b>Sessione ${s.n} · ${esc(dlong(s.date))} · ${pzSlot(mh(s.start))}</b><span>Pesata ${mh(s.weigh[0])}–${mh(s.weigh[1])} · Inizio ${mh(s.start)} · Fine stimata ${mh(s.end)} · ${s.N} atleti</span></div>
     <table class="grid pz-t"><thead><tr><th>Gruppo</th><th>Categorie</th><th class="n">Atleti</th><th class="n">Totale dichiarato</th></tr></thead><tbody>${s.gs.map((g, j) => { const t = g.map(pzTot).filter(Boolean); return `<tr><td>Gruppo ${j + 1}</td><td>${esc(pzCats(g, r.eqs))}</td><td class="n">${g.length}</td><td class="n">${t.length ? `${fmt(Math.min(...t))}–${fmt(Math.max(...t))} kg` : '—'}</td></tr>`; }).join('')}</tbody></table>
@@ -1679,7 +1690,7 @@ document.addEventListener('change', e => {
   }
   else if (d.cf !== undefined && t.tagName === 'SELECT') { cf[d.cf] = t.value; render(); }
   else if (d.pr !== undefined) { pr[d.pr] = t.value; render(); }
-  else if (d.pz && pz) { const k = d.pz; if (k[0] === 't' && k.length === 2) { const z = normTime(t.value); if (z === null) { toast('Orario non valido: scrivi per esempio 9:30 o 0930'); } else if (z) pz.t[+k[1]] = z; } else if (k === 'last') { const z = normTime(t.value); if (z === null) toast('Orario non valido: scrivi per esempio 21:00'); else if (z) pz.last = z; } else if (k === 'sep' || k === 'auto') pz[k] = t.checked; else if (k === 'date' || k === 'order') pz[k] = t.value; else { const lim = { spd: [1, 3], max: [6, 14], gps: [1, 6], min: [2, 14], sec: [30, 120], gap: [0, 180] }[k], v = Math.round(num(t.value) ?? pz[k]); pz[k] = Math.max(lim[0], Math.min(lim[1], v)); } render(); }
+  else if (d.pz && pz) { const k = d.pz; if (k[0] === 't' && k.length === 2) { const z = normTime(t.value); if (z === null) { toast('Orario non valido: scrivi per esempio 9:30 o 0930'); } else if (z) pz.t[+k[1]] = z; } else if (k === 'last' || k === 'pm') { const z = normTime(t.value); if (z === null) toast('Orario non valido: scrivi per esempio 14:00'); else if (z) pz[k] = z; } else if (k === 'sep' || k === 'auto' || k === 'mixg') pz[k] = t.checked; else if (k === 'date' || k === 'order') pz[k] = t.value; else { const lim = { spd: [1, 3], max: [6, 14], gps: [1, 6], min: [2, 14], sec: [30, 120], gap: [0, 180] }[k], v = Math.round(num(t.value) ?? pz[k]); pz[k] = Math.max(lim[0], Math.min(lim[1], v)); } render(); }
   else if (d.mb) { mutate(() => { S.meet[d.mb] = d.inv ? !t.checked : t.checked; }); }
   else if (d.psref) { const [n, k] = d.psref.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
   else if (d.ps) { const [n, k] = d.ps.split('|'); mutate(() => { const o = Object.assign({}, S.meet.sess || {}); o[n] = Object.assign({}, o[n] || {}, { [k]: t.value }); S.meet.sess = o; }); }
