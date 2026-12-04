@@ -402,6 +402,15 @@ html.mv body.r-overlay .back,body.r-overlay .back:focus{opacity:1;pointer-events
 .sheet label.chk,.chk{display:flex;gap:8px;align-items:center;gap:8px;color:var(--ink);font-size:13px;font-weight:500;cursor:pointer}
 .chk input{width:16px;height:16px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--ink)}
 .scr-t td.ro{white-space:normal}
+/* home: riquadro Nuova gara */
+.sheet .card.newmeet,.newmeet{border:1px solid var(--line);border-radius:12px;padding:22px 24px 24px;margin:8px 0 0;gap:14px;background:var(--card)}
+.sheet .card.newmeet>h3,.newmeet h3{margin:0;padding:0;justify-content:center;text-align:center;font-size:20px}
+.newmeet>.note{margin:-8px 0 2px;text-align:center}
+.newmeet label:not(.chk){display:grid;gap:5px}
+.newmeet input#mn{min-height:40px;font-size:15px;padding:8px 12px;border-radius:8px}
+.newmeet input#mn:focus::placeholder{color:transparent}
+.newmeet .chk{justify-content:center}
+.newmeet .primary{min-height:40px;border-radius:8px;font-size:14.5px}
 /* tabellone: sta sempre dentro lo schermo, anche su un portatile */
 .tb{height:100vh;min-height:0;overflow:hidden;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:1.6vh}
 .tb-nm{font-size:min(7.5vw,10.5vh)}
